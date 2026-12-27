@@ -72,7 +72,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
             private val v = Vector3(); private var onStreet = false
             private fun at(x: Int, y: Int): Vector3 { v.set(x.toFloat(), y.toFloat(), 0f); return ui.cam.unproject(v) }
             override fun touchDown(x: Int, y: Int, pointer: Int, button: Int): Boolean {
-                if (still > 0f) return true
+                host.tell("touch $x,$y"); if (still > 0f) return true
                 if (pointer != 0) return true
                 if (place == Place.LOGO) { if (waiting.isEmpty()) go(Place.TITLE); return true }
                 val p = at(x, y); onStreet = !ui.down(p.x, p.y) && place == Place.PLAY && over == Over.NONE; if (onStreet) town?.point(p.x, p.y); return true
