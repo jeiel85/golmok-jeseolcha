@@ -1,1 +1,7 @@
-First closed test. Ads are test ads, and permanent ad removal is not on sale yet.
+The game was made anew. Instead of the log puzzle, you now drive a snowplough and push the snow off the village streets.
+- Snow that is really pushed, piles up and flows
+- 12 parts to choose from after each street, and a turbo
+- The village bus drives through what you cleared
+- 6 vehicles and 5 upgrades to buy with coins
+- New pictures of torn paper, new music and sounds
+Records of the last version are not carried over.

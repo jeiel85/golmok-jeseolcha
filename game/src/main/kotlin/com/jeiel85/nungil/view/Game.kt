@@ -1,0 +1,265 @@
+package com.jeiel85.nungil.view
+
+import com.badlogic.gdx.ApplicationAdapter
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.Input
+import com.badlogic.gdx.InputAdapter
+import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.GL20
+import com.badlogic.gdx.math.Interpolation
+import com.badlogic.gdx.math.Vector3
+import com.badlogic.gdx.utils.Align
+import com.jeiel85.nungil.core.Bot
+import com.jeiel85.nungil.core.Driver
+import com.jeiel85.nungil.core.Gear
+import com.jeiel85.nungil.core.Part
+import com.jeiel85.nungil.core.Phase
+import com.jeiel85.nungil.core.Rules
+import com.jeiel85.nungil.core.Run
+import com.jeiel85.nungil.core.Save
+import com.jeiel85.nungil.core.Truck
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.random.Random
+
+enum class Place { LOGO, TITLE, PLAY }
+/** What lies over the place. */
+enum class Over { NONE, PAUSE, PICK, LOST, RESULT, SHOP, SETTINGS, HOW, CREDITS, WIPE }
+
+/** The whole game: which screen is up, what its buttons do, and what is remembered. The same on a phone and in the window that its pictures are taken from. */
+class Game(private val host: Host) : ApplicationAdapter() {
+    lateinit var kit: Kit; private set
+    lateinit var ui: Ui; private set
+    private lateinit var ears: Ears
+    private lateinit var save: Save
+    var town: Town? = null; private set
+    private fun leaveTown() { town?.dispose(); town = null }
+    var place = Place.LOGO; private set
+    var over = Over.NONE; private set
+    private var since = 0f
+    private var opened = 0f
+    /** Set where time is given by hand (pictures): the length of a frame, and a size of its own. */
+    var tick = 0f
+    var wide = 0
+    var tall = 0
+    /** A seed for the next run (0: any). */
+    var seed = 0
+    /** Whether the truck drives by itself (a debug build that is being tried by a script). */
+    var drives = false
+    private val driver = Driver(Bot.SKILLED, 1)
+    private var revived = false
+    // What can be chosen after a street, and whether it has been.
+    private val offers = ArrayList<Part>(); private var picked = 0; private var turns = 1; private var stocked = -1; private var chosen = ""
+    private var page = 0
+    private var beat = false
+    private var earned = 0
+    private var doubled = false
+    private var shownCoins = 0f
+    private var said = ""
+    private var placed = ""
+    private var told = ""
+    /** Pictures still to be got ready while the studio's mark is up, so that nothing stutters later. */
+    private val waiting = ArrayDeque(listOf("title", "logo", "bar", "slab", "band", "ground", "grass", "noise", "hill", "blade", "bus", "pup", "coin", "clock") + List(6) { "truck$it" } + List(6) { "house$it" } + List(3) { "tree$it" } + List(2) { "man$it" } + List(3) { "car$it" } + List(Part.entries.size) { "part$it" } + List(Gear.entries.size) { "gear$it" })
+
+    override fun create() {
+        kit = Kit(); ears = Ears(host); ui = Ui(kit, ears); save = Save(host.read("save"))
+        ears.sounds = host.read("sound") != "off"; ears.music = host.read("music") != "off"; ears.shakes = host.read("feel") != "off"
+        fit(); Gdx.input.setCatchKey(Input.Keys.BACK, true)
+        Gdx.input.inputProcessor = object : InputAdapter() {
+            private val v = Vector3(); private var onStreet = false
+            private fun at(x: Int, y: Int): Vector3 { v.set(x.toFloat(), y.toFloat(), 0f); return ui.cam.unproject(v) }
+            override fun touchDown(x: Int, y: Int, pointer: Int, button: Int): Boolean {
+                if (pointer != 0) return true
+                if (place == Place.LOGO) { if (waiting.isEmpty()) go(Place.TITLE); return true }
+                val p = at(x, y); onStreet = !ui.down(p.x, p.y) && place == Place.PLAY && over == Over.NONE; if (onStreet) town?.point(p.x, p.y); return true
+            }
+            override fun touchDragged(x: Int, y: Int, pointer: Int): Boolean { if (pointer == 0 && onStreet) at(x, y).let { town?.drag(it.x, it.y) }; return true }
+            override fun touchUp(x: Int, y: Int, pointer: Int, button: Int): Boolean { if (pointer == 0) { if (onStreet) town?.forget() else at(x, y).let { ui.up(it.x, it.y) }; onStreet = false }; return true }
+            override fun touchCancelled(x: Int, y: Int, pointer: Int, button: Int): Boolean { if (pointer == 0) { town?.forget(); onStreet = false }; return true }
+            override fun keyDown(key: Int): Boolean { if (key == Input.Keys.BACK || key == Input.Keys.ESCAPE) { back(); return true }; return false }
+        }
+    }
+    private fun fit() { val w = if (wide > 0) wide else Gdx.graphics.width; val h = if (tall > 0) tall else Gdx.graphics.height; if (w == 0 || h == 0) return; ui.resize(w, h, if (wide > 0) h / 20 else Gdx.graphics.safeInsetTop, if (wide > 0) h / 40 else Gdx.graphics.safeInsetBottom) }
+    override fun resize(width: Int, height: Int) = fit()
+    override fun pause() { if (place == Place.PLAY && over == Over.NONE) show(Over.PAUSE); keep() }
+    private fun keep() { host.write("save", save.line) }
+    private fun go(to: Place) { place = to; since = 0f; show(Over.NONE) }
+    fun show(o: Over) { over = o; opened = 0f; if (o != Over.NONE) { town?.forget(); ears.hush() } }
+    /** The back key: closes what is open, stops the game, and from the title leaves. */
+    fun back() { when {
+        place == Place.LOGO -> go(Place.TITLE)
+        over == Over.HOW && place == Place.PLAY -> show(Over.PAUSE)
+        over == Over.WIPE -> show(Over.SETTINGS)
+        over == Over.PAUSE -> show(Over.NONE)
+        over == Over.LOST -> Unit
+        over == Over.PICK -> show(Over.PAUSE)
+        over == Over.RESULT -> home()
+        over != Over.NONE -> show(Over.NONE)
+        place == Place.PLAY -> show(Over.PAUSE)
+        else -> host.leave()
+    } }
+
+    /** A new run, perhaps with a part on the truck already. */
+    fun start(gift: Boolean = false) {
+        val run = Run(if (seed != 0) seed else Random.nextInt(1, 1 shl 30), save.gear.copyOf(), save.truck); if (gift) run.add(run.offers().first())
+        leaveTown(); town = Town(kit, ui, ears, run).also { it.taught = save.runs > 0 }; stocked = -1; revived = false; doubled = false; beat = false; go(Place.PLAY)
+    }
+    private fun home() { host.trade.between { if (town?.run?.lost == true) leaveTown(); go(Place.TITLE) } }
+
+    override fun render() {
+        val dt = if (tick > 0f) tick else Gdx.graphics.deltaTime.coerceAtMost(1f / 20)
+        since += dt; opened += dt
+        val b = town
+        ears.play(when { place == Place.LOGO -> ""; place == Place.PLAY && over != Over.RESULT -> "morning"; else -> "town" }, dt, over != Over.NONE && over != Over.PICK && place == Place.PLAY)
+        Gdx.gl.glClearColor(Ink.NIGHT.r, Ink.NIGHT.g, Ink.NIGHT.b, 1f); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
+        ui.begin(dt); kit.batch.begin()
+        if (place == Place.PLAY && b != null) {
+            if (drives && over == Over.NONE && (b.run.phase == Phase.READY || b.run.phase == Phase.DRIVE)) b.run.steer(driver.aim(b.run))
+            if (over == Over.NONE || over == Over.LOST || over == Over.PICK) b.step(dt)
+            b.draw()
+            if (over == Over.NONE && b.done > (if (b.run.lost) .9f else .15f)) { if (!b.run.lost) { if (stocked != b.run.number) { stocked = b.run.number; offers.clear(); offers += b.run.offers(); picked = 0; turns = 1; chosen = "" }; show(Over.PICK) } else if (revived) finish() else show(Over.LOST) }
+        }
+        when (place) { Place.LOGO -> logo(); Place.TITLE -> title(); Place.PLAY -> if (over != Over.PICK) controls() }
+        when (over) {
+            Over.NONE -> Unit; Over.PAUSE -> paused(); Over.PICK -> pick(); Over.LOST -> lost(); Over.RESULT -> result(dt); Over.SHOP -> shop()
+            Over.SETTINGS -> settings(); Over.HOW -> how(); Over.CREDITS -> credits(); Over.WIPE -> wipe()
+        }
+        kit.batch.end()
+        val now = "screen $place $over"; if (now != said) { said = now; host.tell(now) }
+        b?.let { q -> val r = q.run; val how = "run ${r.number} ${r.phase} clear ${(r.street.part * 100).toInt()} goal ${(r.goal * 100 + .5f).toInt()} left ${r.left.toInt()} score ${r.score / 50} coins ${r.found} at ${q.where} parts ${Part.entries.sumOf { p -> r[p] }}"; if (how != told) { told = how; host.tell(how) } }
+        val spots = ui.places; if (spots != placed) { placed = spots; host.tell("places $spots") }
+    }
+    private fun finish() { val r = town!!.run; earned = Rules.coins(r.found, r.number - 1, save[Gear.TILL]); save.earn(earned); beat = save.note(r.score, r.number - 1); shownCoins = 0f; host.trade.finished(); keep(); show(Over.RESULT); ears.sound("over") }
+    /** What an ad gives; whoever bought the ads off gets it at once. */
+    private fun reward(give: () -> Unit) { if (host.trade.free) give() else host.trade.watch { if (it) give() } }
+    private fun gift(free: String, ad: String) = if (host.trade.free) free else if (host.trade.ready) ad else "지금은 광고가 없어요"
+    private val gifts get() = host.trade.free || host.trade.ready
+
+    private fun controls() {
+        ui.round("멈춤", ui.w - .95f, ui.high - .75f, .5f, { show(Over.PAUSE) }) { x, y, r -> for (s in intArrayOf(-1, 1)) kit.box(x + s * r * .3f - r * .13f, y - r * .42f, r * .26f, r * .84f, Ink.PAPER) }
+        // Enough is clear: whoever will may send the bus now, and is paid for the time that is left.
+        val run = town!!.run; if (run.enough && run.phase == Phase.DRIVE) ui.button("버스 보내기", "버스 보내기", ui.w / 2, ui.low + 3.05f + sin(since * 6f) * .05f, 5f, 1.25f, Ink.RED, small = "남은 시간도 점수로", icon = "bus") { run.send() }
+    }
+
+    private fun logo() {
+        val a = min(1f, since * 2.4f) * min(1f, max(0f, (1.9f - since) * 3f)); val y = ui.h * .54f
+        kit.draw(kit.picture("bar"), ui.w / 2, y, 6.2f, 1.75f, 0f, Ink.RED, a); ui.title("EL STUDIO", ui.w / 2, y, .8f, Ink.PAPER, alpha = a)
+        repeat(3) { waiting.removeFirstOrNull()?.let(kit::picture) }
+        if (since > 1.95f && waiting.isEmpty()) go(Place.TITLE)
+    }
+    private fun cover(name: String, alpha: Float) { val p = kit.picture(name); val k = max(ui.w / p.regionWidth, ui.h / p.regionHeight); kit.draw(p, ui.w / 2, ui.h / 2, p.regionWidth * k, p.regionHeight * k, 0f, Color.WHITE, alpha) }
+
+    private fun title() {
+        val p = kit.picture("title"); val broad = ui.w > ui.h * .72f; val k = max(ui.w / p.regionWidth, ui.h / p.regionHeight) * 1.02f; val pw = p.regionWidth * k; val ph = p.regionHeight * k
+        kit.draw(p, ui.w / 2 + sin(since * .5f) * (pw - ui.w) * .3f, ui.h - ph / 2 + if (broad) (ph - ui.h) * .4f else 0f, pw, ph)
+        kit.batch.setColor(Ink.NIGHT.r, Ink.NIGHT.g, Ink.NIGHT.b, .9f); kit.batch.draw(kit.fade, 0f, 7.4f, ui.w, -7.4f)
+        val c = if (broad) ui.w * .72f else ui.w / 2; val drop = Interpolation.bounceOut.apply(min(1f, since / .7f)); val y = ui.high - 2.3f
+        ui.fit("logo", ui.w / 2, y + (1 - drop) * 6f, 9f, 4.3f)
+        if (save.runs > 0) { kit.draw(kit.picture("bar"), ui.w / 2, y - 2.75f, 5.4f, .9f, 0f, Ink.CREAM); ui.words("최고 %,d점 · ${save.street}골목".format(save.best), ui.w / 2, y - 2.75f, .42f, Ink.DARK, within = 4.8f) }
+        val b = ui.low + .3f; val going = town != null && !town!!.run.lost
+        if (going) { val q = town!!.run; ui.button("이어 하기", "이어 하기", c, b + 3.75f, 6.4f, 1.55f, small = "${q.number}번째 골목") { go(Place.PLAY) }; ui.button("새로 하기", "새로 하기", c, b + 5.35f, 4.4f, 1.05f, Ink.BLUE) { start() } }
+        else ui.button("게임 시작", "게임 시작", c, b + 3.75f, 6.4f, 1.65f) { start() }
+        ui.button("차고", "차고", c - 1.68f, b + 2.1f, 3.2f, 1.25f, Ink.GREEN, icon = "truck${save.truck.ordinal}") { page = 0; show(Over.SHOP) }
+        ui.button("정비", "정비", c + 1.68f, b + 2.1f, 3.2f, 1.25f, Ink.GREEN, icon = "gear2") { page = 1; show(Over.SHOP) }
+        if (Truck.entries.any { !save.has(it) && save.coins >= it.price }) kit.draw(kit.disc, c - .25f, b + 2.6f, .34f, .34f, 0f, Ink.GOLD); if (Gear.entries.any { save[it] < it.most && save.coins >= it.cost(save[it]) }) kit.draw(kit.disc, c + 3.1f, b + 2.6f, .34f, .34f, 0f, Ink.GOLD)
+        for ((n, o) in listOf("놀이 방법" to Over.HOW, "설정" to Over.SETTINGS, "만든 이들" to Over.CREDITS).withIndex()) ui.link(o.first, o.first, c + (n - 1) * 2.7f, b + .75f, .4f, Ink.PAPER) { show(o.second) }
+    }
+
+    private fun paused() {
+        ui.cover(); val c = ui.w / 2; val m = ui.h / 2; ui.panel(c, m, 7.4f, 9.2f); ui.title("잠깐 멈춤", c, m + 3.5f, .85f, Ink.DARK)
+        ui.button("계속하기", "계속하기", c, m + 1.9f, 5.8f, 1.5f) { show(Over.NONE) }
+        toggles(c, m + .3f)
+        ui.button("놀이 방법", "놀이 방법", c, m - 1.6f, 5.8f, 1.15f, Ink.BLUE) { show(Over.HOW) }
+        ui.button("처음 화면으로", "처음 화면으로", c, m - 3.05f, 5.8f, 1.15f, Ink.DARK) { go(Place.TITLE) }
+    }
+    private fun toggles(c: Float, y: Float) {
+        fun one(n: Int, label: String, on: Boolean, flip: () -> Unit) = ui.button(label, label, c + (n - 1) * 1.98f, y, 1.85f, 1.15f, if (on) Ink.GREEN else Ink.ASH, Ink.PAPER, small = if (on) "켜짐" else "꺼짐", act = flip)
+        one(0, "소리", ears.sounds) { ears.sounds = !ears.sounds; host.write("sound", if (ears.sounds) "on" else "off") }
+        one(1, "음악", ears.music) { ears.music = !ears.music; host.write("music", if (ears.music) "on" else "off") }
+        one(2, "진동", ears.shakes) { ears.shakes = !ears.shakes; host.write("feel", if (ears.shakes) "on" else "off") }
+    }
+
+    // ---- After a street
+    /** One part for the truck. An ad lets one choose once more. */
+    private fun pick() {
+        ui.cover(min(.90f, opened * 4f)); val r = town!!.run; val c = ui.w / 2; val w = min(9.4f, ui.w - .5f); val top = ui.high - .5f; val open = picked < turns
+        ui.title("${r.number}번째 골목을 뚫었어요", c, top - .8f, .82f, Ink.PAPER, within = w); ui.words("길의 ${(r.street.part * 100 + .02f).toInt()}% · ${"%,d".format(r.score)}점", c, top - 1.75f, .44f, Ink.GOLD, within = w); ui.words(if (open) "차에 달 것 하나를 골라요" else chosen, c, top - 2.6f, .44f, Ink.PAPER, within = w)
+        val high = top - 3.3f; val h = min(2.9f, (high - ui.low - 5.6f) / 3)
+        for ((i, k) in offers.withIndex()) {
+            val y = high - h * (i + .5f); val slide = Interpolation.pow3Out.apply(min(1f, max(0f, opened * 3.2f - i * .35f))); val x0 = c + (1 - slide) * 11f; ui.panel(x0, y, w, h - .24f, if (open) Ink.CREAM else Ink.ASH); ui.fit("part${k.ordinal}", x0 - w / 2 + 1.4f, y, 1.8f, h - .8f); val x = x0 - w / 2 + 2.65f; ui.title(Words.name(k), x, y + h * .19f, .6f, Ink.DARK, Align.left); ui.words(Words.effect(k), x, y - h * .10f, .38f, Ink.CARD, Align.left, within = w - 4.9f)
+            for (n in 0 until k.most) kit.draw(kit.disc, x + .1f + n * .34f, y - h * .29f, .23f, .23f, 0f, if (n < r[k]) Ink.RED else Ink.ASH, if (n < r[k]) 1f else .6f)
+            if (open && r[k] < k.most) ui.button("달기 ${Words.name(k)}", "달기", x0 + w / 2 - 1.3f, y, 1.95f, 1.25f, Ink.RED) { r.add(k); picked++; chosen = "'${Words.name(k)}'을(를) 달았어요"; ears.sound("part"); ears.knock(30, .7f) }
+        }
+        if (!open && turns == 1) ui.button("하나 더", "하나 더 달기", c, ui.low + 3.15f, 6.6f, 1.25f, Ink.GREEN, small = gift("광고 없이", "광고 보기"), on = gifts) { reward { turns = 2 } }
+        ui.button("다음 골목", if (open) "그냥 가기" else "다음 골목", c, ui.low + 1.35f, 7f, 1.6f, if (open) Ink.DARK else Ink.RED, small = "${r.number + 1}번째 · 길의 ${(Rules.goal(r.number + 1) * 100 + .5f).toInt()}%를 치워요") { r.next(); show(Over.NONE); town!!.meet() }
+    }
+
+    private fun lost() {
+        ui.cover(min(.65f, opened * 3f)); val r = town!!.run; val c = ui.w / 2; val m = ui.h / 2; ui.panel(c, m, 7.8f, 9.2f); ui.title("버스가 못 나갔어요", c, m + 3.4f, .74f, Ink.DARK, within = 7f)
+        ui.fit("bus", c, m + 1.3f, 2.6f, 3.0f, turn = 90f + sin(opened * 9f) * 3f); val w = 5.6f; kit.box(c - w / 2, m - .62f, w, .30f, Ink.ASH, .5f); kit.box(c - w / 2, m - .62f, w * r.street.part, .30f, Ink.BLUE); kit.box(c - w / 2 + w * r.goal - .05f, m - .76f, .10f, .58f, Ink.RED); ui.words("${(r.street.part * 100).toInt()}% 치웠어요 (${(r.goal * 100 + .5f).toInt()}%까지)", c, m - 1.12f, .38f, Ink.CARD)
+        ui.button("15초 더", "15초 더 밀기", c, m - 2.2f, 6.2f, 1.6f, small = gift("광고 없이", "광고 보기"), on = gifts) { reward { revived = true; r.revive(); town!!.again(); show(Over.NONE); ears.sound("enough") } }
+        ui.link("끝내기", "끝내기", c, m - 3.75f, .46f, Ink.DARK) { finish() }
+    }
+
+    private fun result(dt: Float) {
+        ui.cover(.6f); val r = town!!.run; val c = ui.w / 2; val m = ui.h / 2 + .2f; ui.panel(c, m - .15f, 8.4f, 13.6f)
+        ui.title("점수", c, m + 5.5f, .5f, Ink.BLUE); val t = Interpolation.pow3Out.apply(min(1f, opened / .9f)); ui.title("%,d".format((r.score * t + .01f).toInt()), c, m + 4.35f, 1.4f, Ink.DARK, within = 7.4f)
+        if (beat) { kit.draw(kit.picture("bar"), c, m + 3.15f, 3f, .9f, 0f, Ink.RED); ui.title("새 기록", c, m + 3.15f, .48f) } else ui.words("최고 %,d".format(save.best), c, m + 3.15f, .4f, Ink.BLUE)
+        ui.words("뚫은 골목", c - 2f, m + 2.2f, .36f, Ink.BLUE); ui.title("${r.number - 1}", c - 2f, m + 1.5f, .74f, Ink.DARK); ui.words("찾은 엽전", c + 2f, m + 2.2f, .36f, Ink.BLUE); ui.title("${r.found}", c + 2f, m + 1.5f, .74f, Ink.DARK)
+        val had = Part.entries.filter { r[it] > 0 }; for ((n, p) in had.take(9).withIndex()) ui.fit("part${p.ordinal}", c + (n - (min(9, had.size) - 1) / 2f) * .82f, m + .5f, .74f, .74f)
+        val all = earned * (if (doubled) 2 else 1); shownCoins += (all - shownCoins) * min(1f, dt * 6f); ui.fit("coin", c - 1f, m - .75f, .8f, .8f); ui.title("+${(shownCoins + .5f).toInt()}", c - .35f, m - .75f, .7f, Ink.RED, Align.left)
+        if (!doubled) ui.button("두 배로 받기", "두 배로 받기", c, m - 1.9f, 5.6f, 1.15f, Ink.GREEN, small = gift("광고 없이", "광고 보기"), on = gifts) { reward { doubled = true; save.earn(earned); keep(); ears.sound("coin", 1f, 1.2f) } }
+        ui.button("다시 달리기", "다시 달리기", c, m - 3.35f, 6.6f, 1.45f) { host.trade.between { start() } }
+        ui.button("부품 달고 달리기", "부품 하나 달고 달리기", c, m - 4.7f, 6.6f, 1.1f, Ink.BLUE, small = gift("부품을 하나 달고 시작해요", "광고 보고 부품을 하나 달아요"), on = gifts) { reward { start(true) } }
+        ui.link("차고", "차고", c - 1.7f, m - 5.9f, .42f, Ink.DARK) { host.trade.between { leaveTown(); page = 0; go(Place.TITLE); show(Over.SHOP) } }
+        ui.link("처음으로", "처음으로", c + 1.7f, m - 5.9f, .42f, Ink.DARK) { home() }
+    }
+
+    // ---- Pages over the title
+    private fun page(name: String): Float { ui.cover(1f); cover("hill", .55f); val y = ui.high - .95f; ui.title(name, ui.w / 2, y, .8f); ui.round("돌아가기", .95f, y, .55f, { back() }) { x, y0, r -> kit.line(x + r * .22f, y0 + r * .42f, x - r * .24f, y0, r * .2f, Ink.PAPER); kit.line(x - r * .24f, y0, x + r * .22f, y0 - r * .42f, r * .2f, Ink.PAPER) }; return y }
+
+    /** Trucks on one page, what makes all of them better on the other. */
+    private fun shop() {
+        val top = page(if (page == 0) "차고" else "정비"); ui.fit("coin", ui.w - 2.3f, top, .7f, .7f); ui.title("%,d".format(save.coins), ui.w - 1.85f, top, .5f, Ink.GOLD, Align.left, within = 1.6f); val c = ui.w / 2; val w = min(9.4f, ui.w - .5f)
+        for ((n, s) in listOf("탈것", "정비하기").withIndex()) ui.button(s, s, c + (n - .5f) * w / 2, top - 1.45f, w / 2 - .15f, 1f, if (page == n) Ink.RED else Ink.DARK) { page = n }
+        val high = top - 2.15f
+        if (page == 0) {
+            val h = min(5.1f, (high - ui.low - .2f) / 3)
+            for (t in Truck.entries) { val x = c + (t.ordinal % 2 - .5f) * w / 2; val y = high - h * (t.ordinal / 2 + .5f); val own = save.has(t); val used = save.truck == t; ui.panel(x, y, w / 2 - .14f, h - .2f, if (used) Ink.PAPER else if (own) Ink.CREAM else Ink.SHADE); ui.fit("truck${t.ordinal}", x, y + h * .17f, w / 2 - 1.4f, h * .44f, turn = if (used) sin(since * 5f) * 3f else 0f)
+                ui.title(Words.name(t), x, y - h * .12f, .48f, Ink.DARK, within = w / 2 - .7f); ui.words(Words.effect(t), x, y - h * .215f, .29f, Ink.CARD, within = w / 2 - .7f)
+                if (used) ui.title("타는 중", x, y - h * .355f, .44f, Ink.RED) else if (own) ui.button("타기 ${Words.name(t)}", "타기", x, y - h * .355f, 2.6f, .95f, Ink.GREEN) { save.use(t); ears.sound("honk", .6f); keep() } else ui.button("사기 ${Words.name(t)}", "${t.price}", x, y - h * .355f, 2.6f, .95f, if (save.coins >= t.price) Ink.RED else Ink.ASH, icon = "coin") { if (save.buy(t)) { ears.sound("turbo"); keep() } else ears.sound("bump", .5f) } }
+        } else { val tall = min(2.9f, (high - ui.low - .2f) / Gear.entries.size)
+            for ((n, g) in Gear.entries.withIndex()) { val l = save[g]; val y = high - tall * (n + .5f); ui.panel(c, y, w, tall - .2f); ui.fit("gear$n", c - w / 2 + 1.25f, y, 1.6f, tall - .7f); val x = c - w / 2 + 2.3f; ui.title(Words.name(g), x, y + tall * .22f, .54f, Ink.DARK, Align.left); ui.words(Words.effect(g, max(1, l)), x, y - .06f, .38f, Ink.CARD, Align.left, within = w - 4.9f)
+                for (i in 0 until g.most) kit.draw(kit.disc, x + .1f + i * .32f, y - tall * .26f, .22f, .22f, 0f, if (i < l) Ink.RED else Ink.ASH, if (i < l) 1f else .6f)
+                if (l < g.most) ui.button("사기 ${Words.name(g)}", "${g.cost(l)}", c + w / 2 - 1.35f, y, 2.05f, 1.15f, if (save.coins >= g.cost(l)) Ink.RED else Ink.ASH, icon = "coin") { if (save.buy(g)) { ears.sound("part"); keep() } else ears.sound("bump", .5f) } else ui.title("다 갖춤", c + w / 2 - 1.35f, y, .4f, Ink.BLUE) } }
+    }
+    private fun settings() {
+        val top = page("설정"); val c = ui.w / 2; ui.panel(c, top - 6.8f, min(8.8f, ui.w - .5f), 11.6f); toggles(c, top - 2.4f)
+        ui.title("광고 영구 제거", c, top - 4.35f, .62f, Ink.DARK); ui.words("판 사이 광고가 사라지고, 15초 더 밀기와", c, top - 5.1f, .37f, Ink.BLUE, within = 7.8f); ui.words("하나 더 달기를 광고 없이 바로 쓸 수 있어요", c, top - 5.6f, .37f, Ink.BLUE, within = 7.8f)
+        if (host.trade.free) ui.title("광고가 없는 상태예요", c, top - 6.75f, .5f, Ink.RED) else ui.button("광고 없애기", host.trade.offer, c, top - 6.75f, 6.4f, 1.2f, if (host.trade.open) Ink.RED else Ink.ASH, on = host.trade.open) { host.trade.buy() }
+        ui.link("구매 복원", "구매 복원", c, top - 7.8f, .38f, Ink.BLUE) { host.trade.restore() }
+        ui.button("개인정보처리방침", "개인정보처리방침", c, top - 9.4f, 6.4f, 1.15f, Ink.BLUE) { host.open("https://jeiel85.github.io/nungil/privacy.html") }
+        ui.button("기록 지우기", "기록 지우기", c, top - 10.8f, 6.4f, 1.15f, Ink.DARK) { show(Over.WIPE) }
+        ui.words("눈길 ${host.version}", c, top - 12f, .34f, Ink.ASH)
+    }
+    private fun wipe() {
+        ui.cover(1f); cover("hill", .55f); val c = ui.w / 2; val m = ui.h / 2; ui.panel(c, m, 8f, 6.4f); ui.title("기록을 지울까요?", c, m + 2f, .66f, Ink.DARK); ui.words("기록, 엽전, 차고와 정비가 모두 처음으로 돌아가요", c, m + 1.15f, .36f, Ink.BLUE, within = 7f)
+        ui.button("지우기", "지우기", c, m - .1f, 5.6f, 1.25f) { save.wipe(); leaveTown(); keep(); show(Over.SETTINGS) }; ui.button("그만두기", "그만두기", c, m - 1.7f, 5.6f, 1.25f, Ink.BLUE) { show(Over.SETTINGS) }
+    }
+    private fun how() {
+        val top = page("놀이 방법"); val c = ui.w / 2; val rows = listOf(
+            Triple("truck0", "끌면 달려요", listOf("화면 아무 데나 누르고 가고 싶은 쪽으로 끌어요", "손을 떼어도 가던 쪽으로 계속 달려요")),
+            Triple("blade", "눈은 옆으로", listOf("밀린 눈은 삽날 앞에 쌓이고 옆으로 흘러요", "마당, 물, 화면 끝으로 털어 내면 가벼워져요")),
+            Triple("bus", "버스를 내보내요", listOf("붉은 눈금만큼 치우면 버스가 나갈 수 있어요", "더 치울수록, 빨리 보낼수록 점수가 커요")),
+            Triple("part9", "끊지 않고 밀기", listOf("쉬지 않고 치우면 점수가 곱절로 뛰어요", "터보가 차면 넓고 빠르게 휩쓸어요")),
+            Triple("man0", "길에 있는 것", listOf("눈사람을 받으면 엽전과 시간이 나와요", "세워 둔 차는 밀려나지만 느려져요")))
+        val h = min(3.3f, (top - ui.low - 1.3f) / rows.size); val w = min(9.4f, ui.w - .5f)
+        for ((n, r) in rows.withIndex()) { val y = top - 1.1f - h * (n + .5f); ui.panel(c, y, w, h - .24f); val x = c - w / 2; ui.fit(r.first, x + 1.45f, y, 1.9f, h - .9f); ui.title(r.second, x + 2.75f, y + h * .2f, .52f, Ink.DARK, Align.left, within = 6.2f); r.third.forEachIndexed { k, s -> ui.words(s, x + 2.75f, y - h * .05f - k * .54f, .36f, Ink.BLUE, Align.left, within = 6.2f) } }
+    }
+    private fun credits() {
+        val top = page("만든 이들"); val c = ui.w / 2; ui.panel(c, top - 6.1f, min(9.2f, ui.w - .5f), 9.8f); var y = top - 2f
+        for ((a, b) in listOf("만든 곳" to listOf("EL Studio"), "그림" to listOf("이미지 생성 도구로 그리고 손질함"), "소리와 음악" to listOf("게임을 위해 직접 합성함"), "글꼴" to listOf("Black Han Sans, Pretendard (SIL OFL 1.1)"), "만드는 데 쓴 것" to listOf("libGDX (Apache 2.0)", "Google Mobile Ads, Google Play Billing"))) { ui.title(a, c, y, .46f, Ink.DARK); y -= .62f; for (s in b) { ui.words(s, c, y, .34f, Ink.BLUE, within = 8.2f); y -= .52f }; y -= .5f }
+    }
+    override fun dispose() { leaveTown(); ears.dispose(); kit.dispose() }
+}

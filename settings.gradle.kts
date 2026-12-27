@@ -4,4 +4,4 @@ dependencyResolutionManagement {
   repositories { google(); mavenCentral() }
 }
 rootProject.name = "nungil"
-include(":game")
+include(":app", ":game", ":desktop")

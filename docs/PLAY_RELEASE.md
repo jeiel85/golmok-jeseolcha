@@ -2,15 +2,15 @@
 
 채널은 Google Play 하나입니다. GitHub에는 소스만 있고 APK를 내지 않으며, 앱 내부 자동 업데이트 코드도 없어 flavor를 나누지 않았습니다. GitHub 등 다른 채널에도 내보내게 되면 그때 flavor와 키를 나눕니다.
 
-1. `.\gradlew.bat :app:testDebugUnitTest :app:bundleRelease` (업로드 키는 `.keystore/`에 있고 git에서 빠집니다. 백업: `G:\내 드라이브\모바일 앱 개발\눈길\릴리즈 키스토어\`)
+1. `.\gradlew.bat :game:test :app:bundleRelease` (업로드 키는 `.keystore/`에 있고 git에서 빠집니다. 백업: `G:\내 드라이브\모바일 앱 개발\눈길\릴리즈 키스토어\`)
 2. `play-publish` 스킬로 비공개 테스트(`alpha`)에 업로드
-3. 스토어 그림: `bash tools/store.sh` (게임의 화면 코드로 `store/`의 표지와 9:16 화면을 다시 그립니다)
+3. 스토어 그림: `bash tools/store.sh` (먼저 `:desktop:path`. 게임이 스스로 모는 모습을 1080x1920으로 찍어 `store/`에 넣습니다)
 
 | 항목 | 값 |
 |---|---|
 | 앱 이름 / 기본 언어 | 눈길 / 한국어(ko-KR) |
 | 패키지 | `com.jeiel85.nungil` |
-| 유형 / 카테고리 / 가격 | 게임 / 퍼즐 / 무료 |
+| 유형 / 카테고리 / 가격 | 게임 / 아케이드 / 무료 (0.2.1까지는 퍼즐) |
 | 개인정보처리방침 | `https://jeiel85.github.io/nungil/privacy.html` (원본 `docs/privacy.html`, 앱의 설정에서도 열림) |
 | 광고 | 있음 |
 | 광고 ID | 사용함: 광고, 분석, 부정 행위 방지 |
