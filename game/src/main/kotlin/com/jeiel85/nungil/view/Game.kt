@@ -122,7 +122,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
     }
     override fun render() {
         val dt = if (tick > 0f) tick else Gdx.graphics.deltaTime.coerceAtMost(1f / 20)
-        since += dt; opened += dt; if (still > 0f) still -= dt; keepUp()
+        since += dt; opened += dt; if (still > 0f) still -= dt; if (place != Place.PLAY) kit.ahead(if (place == Place.LOGO) 20 else 6); keepUp()
         val b = town
         ears.play(when { place == Place.LOGO -> ""; place == Place.PLAY && over != Over.RESULT -> "morning"; else -> "town" }, dt, over != Over.NONE && over != Over.PICK && place == Place.PLAY)
         Gdx.gl.glClearColor(Ink.NIGHT.r, Ink.NIGHT.g, Ink.NIGHT.b, 1f); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)

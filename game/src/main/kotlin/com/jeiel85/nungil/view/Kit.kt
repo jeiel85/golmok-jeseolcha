@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
+import com.badlogic.gdx.graphics.g2d.PixmapPacker
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.g2d.TextureRegion
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator
@@ -15,6 +16,7 @@ import com.badlogic.gdx.math.MathUtils
 import com.badlogic.gdx.utils.Align
 import com.badlogic.gdx.utils.BufferUtils
 import com.badlogic.gdx.utils.Disposable
+import com.badlogic.gdx.utils.TimeUtils
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -30,6 +32,13 @@ class Kit : Disposable {
     val batch = SpriteBatch(4000)
     private val pictures = HashMap<String, TextureRegion>()
     private val fonts = HashMap<String, BitmapFont>()
+    /** The sizes letters are made in. Each serves for what is up to a quarter smaller, so that a word growing on the screen does not ask for another one at every step. */
+    private val sizes = intArrayOf(24, 32, 42, 56, 76, 102, 136, 180, 240)
+    /** The letters of all sizes lie together on a few pictures. (A picture for each size came to a hundred and more megabytes in a minute of play.) */
+    private val letters = PixmapPacker(1024, 512, Pixmap.Format.RGBA8888, 2, false, PixmapPacker.GuillotineStrategy())
+    private var waiting: ArrayDeque<String>? = null
+    /** On how many pictures the letters lie (of two megabytes each, and two more where they are drawn from). */
+    val sheets get() = letters.pages.size
     private val title = FreeTypeFontGenerator(Gdx.files.internal("fonts/title.ttf")); private val words = FreeTypeFontGenerator(Gdx.files.internal("fonts/words.ttf"))
     private val layout = GlyphLayout()
     val dot: TextureRegion; val disc: TextureRegion; val rough: TextureRegion; val puff: Array<TextureRegion>; val streak: TextureRegion; val fade: TextureRegion; val shard: Array<TextureRegion>; val soft: TextureRegion
@@ -85,13 +94,23 @@ class Kit : Disposable {
         to.bind(); Gdx.gl.glViewport(0, 0, w, h); draw(); Gdx.gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, was[0]); Gdx.gl.glViewport(port[0], port[1], port[2], port[3])
         return to.colorBufferTexture
     }
+    /**
+     * Makes what will be wanted before it is: first the letters, then the pictures, the largest first, for about so many milliseconds each time it is called.
+     * (Read only at the moment they come into sight, they make the game stumble just then.) True once all is there.
+     */
+    fun ahead(ms: Int): Boolean {
+        val end = TimeUtils.millis() + ms
+        val w = waiting ?: ArrayDeque(Gdx.files.internal("gfx").list().filter { it.extension() == "png" || it.extension() == "webp" }.sortedByDescending { it.length() }.map { it.nameWithoutExtension() }).also { waiting = it; for (s in sizes) { font(true, s.toFloat()); if (s < 60) font(false, s.toFloat()) } }
+        while (w.isNotEmpty() && TimeUtils.millis() < end) picture(w.removeFirst())
+        return w.isEmpty()
+    }
     fun ready(name: String) = Gdx.files.internal("gfx/$name.png").exists()
 
     /** A font so many pixels high (made once for each size asked for, sizes rounded so that there are few). */
     private fun font(big: Boolean, pixels: Float): BitmapFont {
-        val size = (pixels / 6).toInt().coerceIn(2, 40) * 6
+        val size = sizes.firstOrNull { it >= pixels * .96f } ?: sizes.last()
         return fonts.getOrPut("$big$size") {
-            (if (big) title else words).generateFont(FreeTypeFontGenerator.FreeTypeFontParameter().also { it.size = size; it.incremental = true; it.characters = "0123456789 "; it.minFilter = Texture.TextureFilter.Linear; it.magFilter = Texture.TextureFilter.Linear; it.packer = null })
+            (if (big) title else words).generateFont(FreeTypeFontGenerator.FreeTypeFontParameter().also { it.size = size; it.incremental = true; it.characters = "0123456789 "; it.minFilter = Texture.TextureFilter.Linear; it.magFilter = Texture.TextureFilter.Linear; it.packer = letters })
                 .also { it.setUseIntegerPositions(false) }
         }
     }
@@ -125,5 +144,5 @@ class Kit : Disposable {
         box(x + cut, y, w - 2 * cut, h, color, alpha); box(x, y + cut, cut, h - 2 * cut, color, alpha); box(x + w - cut, y + cut, cut, h - 2 * cut, color, alpha)
         for ((cx, cy) in arrayOf(x + cut to y + cut, x + w - cut to y + cut, x + cut to y + h - cut, x + w - cut to y + h - cut)) draw(disc, cx, cy, cut * 2, cut * 2, 0f, color, alpha)
     }
-    override fun dispose() { batch.dispose(); side?.dispose(); pictures.values.forEach { it.texture.dispose() }; fonts.values.forEach { it.dispose() }; title.dispose(); words.dispose(); (listOf(dot, disc, rough, soft, streak, fade) + puff + shard).forEach { it.texture.dispose() } }
+    override fun dispose() { batch.dispose(); side?.dispose(); pictures.values.forEach { it.texture.dispose() }; fonts.values.forEach { it.dispose() }; letters.pages.forEach { it.texture?.dispose() }; letters.dispose(); title.dispose(); words.dispose(); (listOf(dot, disc, rough, soft, streak, fade) + puff + shard).forEach { it.texture.dispose() } }
 }
