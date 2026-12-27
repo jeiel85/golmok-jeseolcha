@@ -50,7 +50,9 @@ def run():
     m = re.match(r"run (\d+) (\w+) clear (\d+) goal (\d+) left (\d+) score (\d+) coins (\d+) at ([\d.]+),([\d.]+) parts (\d+)", last("run"))
     return None if m is None else dict(street=int(m[1]), phase=m[2], clear=int(m[3]), goal=int(m[4]), left=int(m[5]), coins=int(m[7]), x=float(m[8]), y=float(m[9]), parts=int(m[10]))
 def drag(dx, dy): sh(f"input swipe {W // 2} {round(H * .6)} {round(W / 2 + dx * W * .25)} {round(H * .6 + dy * W * .25)} 250")
-def drive(on): sh(f"am start -n {PKG}/{APP}.MainActivity --ez drive {str(on).lower()}")
+def drive(on):
+    """(Being started again stops the game for a moment, so it is found paused.)"""
+    sh(f"am start -n {PKG}/{APP}.MainActivity --ez drive {str(on).lower()}"); screen("PLAY PAUSE", 15); time.sleep(1); press("계속하기"); screen("PLAY NONE")
 def lose(then="LOST"):
     """Leaves the wheel alone until the time is over."""
     drive(False); until("the time to be over", lambda: run()["phase"] == "LOST", 200); say(last("run")); screen(f"PLAY {then}", 40)
