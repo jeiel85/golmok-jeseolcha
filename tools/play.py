@@ -63,8 +63,13 @@ def drive(on):
     """(Being started again stops the game for a moment, so it is found paused.)"""
     sh(f"am start -n {PKG}/{APP}.MainActivity --ez drive {str(on).lower()}"); screen("PLAY PAUSE", 15); time.sleep(1); press("계속하기"); screen("PLAY NONE")
 def lose(then="LOST"):
-    """Leaves the wheel alone until the time is over."""
-    drive(False); until("the time to be over", lambda: run()["phase"] == "LOST", 200); say(last("run")); screen(f"PLAY {then}", 40)
+    """Leaves the wheel alone until the time is over. (A truck that nobody steers drives on, and may clear enough of a street by luck: then the bus goes, and it is left alone on the next one.)"""
+    drive(False)
+    for _ in range(5):
+        until("the time to be over", lambda: run()["phase"] == "LOST" or last("screen") == "screen PLAY PICK", 200); say(last("run"))
+        if run()["phase"] == "LOST": break
+        time.sleep(.6); press("다음 골목"); screen("PLAY NONE"); drag(0, 1)
+    screen(f"PLAY {then}", 40)
 def kept(name): m = re.search(rf'name="{name}">([^<]*)<', sh(f"run-as {PKG} cat shared_prefs/plow.xml", ok=False)); return m and m[1]
 def crashed(): return re.search(r"FATAL EXCEPTION.*|signal \d+ \(SIG.*|ANR in com\.jeiel85.*", adb("logcat", "-d", "-b", "main,crash,system", "-t", "3000"))
 def start(*extra): sh(f"am start -W -n {PKG}/{APP}.MainActivity " + " ".join(extra))
