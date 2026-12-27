@@ -10,7 +10,10 @@ precision mediump float;
 varying vec2 v_at;
 uniform sampler2D u_texture; uniform sampler2D u_road; uniform sampler2D u_field; uniform sampler2D u_noise;
 const vec2 SIZE = vec2(10.0, 16.6667); const vec2 CELL = vec2(1.0 / 84.0, 1.0 / 140.0); const float HIGH = 3.2;
-float snow(vec2 p) { return HIGH * (texture2D(u_field, p).r * .36 + .16 * (texture2D(u_field, p + vec2(CELL.x, 0.0)).r + texture2D(u_field, p - vec2(CELL.x, 0.0)).r + texture2D(u_field, p + vec2(0.0, CELL.y)).r + texture2D(u_field, p - vec2(0.0, CELL.y)).r)); }
+// (Each look falls between four cells, which gives their mean: four looks here, two and one for what is farther off, do for the fifteen it would take cell by cell.)
+const vec2 HALF = CELL * .55;
+float snow(vec2 p) { return HIGH * .25 * (texture2D(u_field, p + HALF).r + texture2D(u_field, p - HALF).r + texture2D(u_field, p + vec2(HALF.x, -HALF.y)).r + texture2D(u_field, p + vec2(-HALF.x, HALF.y)).r); }
+float near(vec2 p) { return HIGH * .5 * (texture2D(u_field, p + HALF).r + texture2D(u_field, p - HALF).r); }
 void main() {
   vec3 big = texture2D(u_noise, v_at * .13).rgb; vec3 mid = texture2D(u_noise, v_at * .47).rgb; float fine = texture2D(u_noise, v_at * 1.9).b;
   vec2 p = v_at / SIZE + (mid.rg - .5) * vec2(.020, .012);
@@ -22,7 +25,7 @@ void main() {
   float ice = smoothstep(.45, .55, f.b + (mid.r - .5) * .3); float streak = smoothstep(.55, .62, texture2D(u_noise, vec2(v_at.x * .9 + v_at.y * .25, v_at.y * .12)).r); ground = mix(ground, mix(vec3(.55, .74, .84), vec3(.86, .94, .96), streak), ice * .92);
   float water = smoothstep(.45, .55, f.a + (mid.g - .5) * .2); float wave = smoothstep(.50, .54, sin(v_at.y * 9.0 + (mid.r - .5) * 9.0) * .5 + .2 * big.b); ground = mix(ground, mix(vec3(.13, .31, .55), vec3(.25, .47, .70), wave), water);
   // The snow. Light comes from the upper left; what stands higher towards it throws a shadow.
-  vec2 to = vec2(-1.0, 1.25) * CELL; float h = snow(p); float up = snow(p + to * 1.2); float far = snow(p + to * 3.2);
+  vec2 to = vec2(-1.0, 1.25) * CELL; float h = snow(p); float up = near(p + to * 1.2); float far = HIGH * texture2D(u_field, p + to * 3.2).r;
   float rough = h + (mid.g - .5) * .34 + (fine - .5) * .07; float cover = smoothstep(.235, .285, rough) * (1.0 - water * step(h, .3));
   float shade = clamp(max(up - h, (far - h) * .62) * .62, 0.0, .56); ground *= 1.0 - shade * vec3(.95, .80, .62);
   float k = rough * 1.55; float layer = floor(k); float in_ = k - layer;

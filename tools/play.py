@@ -97,7 +97,7 @@ def game():
     sh("input keyevent 3"); time.sleep(1.5); start(); until("the game to be in front again", lambda: APP in sh("dumpsys window | grep mCurrentFocus", ok=False), 20); time.sleep(2.5); screen("PLAY PAUSE", 15); press("계속하기"); screen("PLAY NONE"); say("pausing, leaving and coming back work")
     # The clock stands until the first touch; then the truck goes where the finger is drawn, and on when it is lifted. (The first street is a ring; the truck begins in its lower right corner.)
     was = run(); time.sleep(2); assert run()["left"] == was["left"] and run()["phase"] == "READY", last("run"); drag(0, -1); until("the truck to go up", lambda: run()["phase"] == "DRIVE" and run()["y"] < was["y"] - .06, 20); say(last("run")); y = run()["y"]
-    drag(0, 1); until("the truck to come down again", lambda: run()["y"] > y + .06, 25); assert run()["clear"] > was["clear"] and run()["left"] < was["left"], last("run"); say(f"steering works: {last('run')}"); shot("drive")
+    drag(0, 1); until("the truck to come down again", lambda: run()["y"] > y + .06, 25); assert run()["clear"] > was["clear"] and run()["left"] < was["left"], last("run"); say(f"steering works: {last('run')}; the snow is drawn {last('grain') or 'as fine as the screen'}"); shot("drive")
     drive(True); until("enough to be clear", lambda: run()["clear"] >= run()["goal"] or run()["phase"] != "DRIVE", 200); assert run()["phase"] in ("DRIVE", "CLEARED"), last("run"); shot("enough")
     if run()["phase"] == "DRIVE": press("버스 보내기")
     until("the bus", lambda: run()["phase"] == "CLEARED", 20); time.sleep(1); shot("bus"); say(last("run"))

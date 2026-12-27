@@ -103,6 +103,10 @@ class Town(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
         bits.words(ui.px); if (signFor > 0f) sign(); if (!taught && signFor <= 0f) teach()
     }
     private fun ground() {
+        if (kit.grain >= 1f) { snow(); return }
+        kit.batch.flush(); val p = kit.aside { snow() }; kit.batch.setColor(Color.WHITE); kit.batch.draw(p, 0f, 0f, ui.w, ui.h, 0f, 0f, 1f, 1f)
+    }
+    private fun snow() {
         val s = run.street; val p = cells.pixels; for (q in s.snow.indices) p.put(q * 4, high(s.snow[q])); field.draw(cells, 0, 0)
         val b = kit.batch; b.flush()
         // (Asked for first: that a picture is to go on without end is said to whichever place is in use, and would push another out of it.)

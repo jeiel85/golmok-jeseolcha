@@ -2,6 +2,7 @@ package com.jeiel85.nungil.view
 
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.g2d.BitmapFont
@@ -9,8 +10,10 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.g2d.TextureRegion
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator
+import com.badlogic.gdx.graphics.glutils.FrameBuffer
 import com.badlogic.gdx.math.MathUtils
 import com.badlogic.gdx.utils.Align
+import com.badlogic.gdx.utils.BufferUtils
 import com.badlogic.gdx.utils.Disposable
 import kotlin.math.abs
 import kotlin.math.max
@@ -70,6 +73,18 @@ class Kit : Disposable {
     }
     /** A picture that goes on without end in every direction. */
     fun tile(name: String) = picture(name).texture.also { it.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat) }
+    /** How finely the ground is drawn: 1 is as fine as the screen. Game lowers it on a phone that cannot keep up. */
+    var grain = 1f
+    private var side: FrameBuffer? = null
+    private val was = BufferUtils.newIntBuffer(16); private val port = BufferUtils.newIntBuffer(16)
+    /** Draws onto a picture `grain` times the size of the screen, and gives that picture; what was being drawn on before is drawn on again afterwards. */
+    fun aside(draw: () -> Unit): Texture {
+        Gdx.gl.glGetIntegerv(GL20.GL_FRAMEBUFFER_BINDING, was); Gdx.gl.glGetIntegerv(GL20.GL_VIEWPORT, port)
+        val w = max(16, (port[2] * grain).toInt()); val h = max(16, (port[3] * grain).toInt())
+        val to = side?.takeIf { it.width == w && it.height == h } ?: run { side?.dispose(); FrameBuffer(Pixmap.Format.RGBA8888, w, h, false).also { it.colorBufferTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear); side = it } }
+        to.bind(); Gdx.gl.glViewport(0, 0, w, h); draw(); Gdx.gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, was[0]); Gdx.gl.glViewport(port[0], port[1], port[2], port[3])
+        return to.colorBufferTexture
+    }
     fun ready(name: String) = Gdx.files.internal("gfx/$name.png").exists()
 
     /** A font so many pixels high (made once for each size asked for, sizes rounded so that there are few). */
@@ -110,5 +125,5 @@ class Kit : Disposable {
         box(x + cut, y, w - 2 * cut, h, color, alpha); box(x, y + cut, cut, h - 2 * cut, color, alpha); box(x + w - cut, y + cut, cut, h - 2 * cut, color, alpha)
         for ((cx, cy) in arrayOf(x + cut to y + cut, x + w - cut to y + cut, x + cut to y + h - cut, x + w - cut to y + h - cut)) draw(disc, cx, cy, cut * 2, cut * 2, 0f, color, alpha)
     }
-    override fun dispose() { batch.dispose(); pictures.values.forEach { it.texture.dispose() }; fonts.values.forEach { it.dispose() }; title.dispose(); words.dispose(); (listOf(dot, disc, rough, soft, streak, fade) + puff + shard).forEach { it.texture.dispose() } }
+    override fun dispose() { batch.dispose(); side?.dispose(); pictures.values.forEach { it.texture.dispose() }; fonts.values.forEach { it.dispose() }; title.dispose(); words.dispose(); (listOf(dot, disc, rough, soft, streak, fade) + puff + shard).forEach { it.texture.dispose() } }
 }

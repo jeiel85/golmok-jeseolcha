@@ -50,7 +50,7 @@ private fun film(out: String, seed: Int, from: Float, until: Float, every: Float
     val game = Game(Bare()).also { it.seed = seed; it.tick = 1f / 60; it.wide = WIDE; it.tall = TALL }
     Lwjgl3Application(object : ApplicationListener by game {
         override fun render() {
-            game.start(); game.town!!.taught = street > 1; val hand = Hand(game, seed); hand.reach(street); val buffer = FrameBuffer(Pixmap.Format.RGBA8888, WIDE, TALL, false); var n = 0; var next = from; var t = 0f; val run = game.town!!.run
+            System.getenv("GRAIN")?.let { game.kit.grain = it.toFloat() }; game.start(); game.town!!.taught = street > 1; val hand = Hand(game, seed); hand.reach(street); val buffer = FrameBuffer(Pixmap.Format.RGBA8888, WIDE, TALL, false); var n = 0; var next = from; var t = 0f; val run = game.town!!.run
             while (t < until) { hand.step(1f / 60); buffer.begin(); game.render(); buffer.end(); if (t >= next) { next += every; shoot(buffer, "$out/%03d.png".format(n++)) }; t += 1f / 60 }
             println("$n pictures, street ${run.number}, ${(run.street.part * 100).toInt()}% of ${(run.goal * 100).toInt()}%, left ${run.left}, ${run.phase}, score ${run.score}"); buffer.dispose(); Gdx.app.exit()
         }
