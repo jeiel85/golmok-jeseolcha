@@ -32,7 +32,7 @@ class Snowball(var x: Float, var y: Float, var dx: Float, var dy: Float) { var r
 
 /** One run: streets, one after another, with a truck that grows. Nothing here is drawn or heard: what happens is put into `events`. */
 class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size), val truck: Truck = Truck.PLOW) {
-    private val rng = Random(seed)
+    private var rng = Random(seed)
     private val parts = IntArray(Part.entries.size)
     operator fun get(p: Part) = parts[p.ordinal]
     private fun g(x: Gear) = gear[x.ordinal]
@@ -66,7 +66,7 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
     private val trail = ArrayDeque<Triple<Float, Float, Float>>()
     val events = ArrayList<Event>()
     val lost get() = phase == Phase.LOST
-    private var order = ArrayList<Int>(); private var again = false
+    private var order = ArrayList<Int>(); private var again = false; private var now = 0
 
     // What the truck can do now.
     val blade get() = Rules.BLADE * (1 + .15f * this[Part.BLADE] + .03f * g(Gear.STEEL)) * if (turbo > 0f) 1.35f else 1f
@@ -79,7 +79,8 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
     /** The next street: easy ones first, then any of them, mirrored now and then. */
     fun next() {
         number++; if (order.isEmpty()) { val n = Streets.all.size; order += if (number == 1) (0 until 3).toList() + (3 until 6).shuffled(rng) + (6 until n).shuffled(rng) else (3 until n).shuffled(rng) }
-        val m = Streets.all[order.removeAt(0)]; street = Street(if (number > 1 && rng.nextBoolean()) m.map { it.reversed() } else m, Rules.depth(number), rng); val (sx, sy) = street.way.last(); x = sx; y = sy; heading = 90f; aim = 90f; speed = 0f; heap = 0f; whole = Rules.time(number, street.tiles) + 4f * this[Part.FLASK] + 1.5f * g(Gear.COCOA); left = whole
+        // (Each street but the first has dice of its own, so that a run that is gone on with later finds the very same one.)
+        now = order.removeAt(0); if (number > 1) rng = Random(seed * 31 + number); val m = Streets.all[now]; street = Street(if (number > 1 && rng.nextBoolean()) m.map { it.reversed() } else m, Rules.depth(number), rng); val (sx, sy) = street.way.last(); x = sx; y = sy; heading = 90f; aim = 90f; speed = 0f; heap = 0f; whole = Rules.time(number, street.tiles) + 4f * this[Part.FLASK] + 1.5f * g(Gear.COCOA); left = whole
         chain = 0f; idle = 0f; turbo = 0f; enough = false; balls.clear(); fire = 6f; trail.clear(); twins.clear(); street.melt(x, y, .62f, 9f); phase = Phase.READY
     }
     /** The way to go, in degrees. */
@@ -143,6 +144,10 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
         var fresh = 0; for (k in 1..5) fresh += street.melt(x + dx * (.6f + k * .5f), y + dy * (.6f + k * .5f), .22f + k * .10f, .22f).second; return fresh
     }
 
+    /** The run as it stands, as one line: what is left of it when the system closes the game. All of the snow is in it; what only lasts a moment (snowballs, fire, the small trucks' way) is not. */
+    val line: String get() = (listOf(1, seed, truck.ordinal, number, phase.ordinal, now) + listOf(x, y, heading, aim, heap, left, whole, time, chain, fuel, turbo, points) + listOf(found, if (enough) 1 else 0, ballIn, if (again) 1 else 0, parts.joinToString(","), gear.joinToString(","), order.joinToString(","),
+        street.things.joinToString("/") { "${it.x},${it.y},${it.turn},${if (it.gone) 1 else 0}" }, street.coins.joinToString("") { if (it.gone) "1" else "0" }, street.words)).joinToString(";")
+
     // ---- Between two streets
     fun offers(): List<Part> = Part.entries.filter { this[it] < it.most }.shuffled(rng).take(Rules.OFFERS)
     fun add(p: Part): Boolean { if (this[p] >= p.most) return false; parts[p.ordinal]++; return true }
@@ -150,5 +155,24 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
     fun revive(seconds: Float = 15f) { if (phase != Phase.LOST || again) return; again = true; left = seconds; phase = Phase.DRIVE }
     /** Straight to a certain street (for tests and pictures). */
     fun skip(to: Int) { while (number < to) { next() }; events.clear() }
-    private companion object { const val RAD = 0.017453292f }
+    companion object {
+        private const val RAD = 0.017453292f
+        /** The run that wrote this line; null where the line makes no sense. A street that was being cleared waits for the first touch again. */
+        fun read(line: String): Run? {
+            val p = line.split(";"); if (p.size != 28 || p[0] != "1") return null
+            fun numbers(l: List<String>): List<Int>? { return l.map { it.toIntOrNull()?.takeIf { v -> v >= 0 } ?: return null } }
+            fun decimals(l: List<String>): List<Float>? { return l.map { it.toFloatOrNull()?.takeIf { v -> v.isFinite() } ?: return null } }
+            fun list(s: String) = numbers(if (s.isEmpty()) emptyList() else s.split(","))
+            val n = numbers(p.subList(1, 6)) ?: return null; val f = decimals(p.subList(6, 18)) ?: return null; val m = numbers(p.subList(18, 22)) ?: return null; val truck = Truck.entries.getOrNull(n[1]) ?: return null; val phase = Phase.entries.getOrNull(n[3]) ?: return null
+            val had = list(p[22]) ?: return null; val gear = list(p[23]) ?: return null; val order = list(p[24]) ?: return null; if (had.size != Part.entries.size || Part.entries.any { had[it.ordinal] > it.most } || gear.size != Gear.entries.size || Gear.entries.any { gear[it.ordinal] > it.most }) return null
+            if (n[2] !in 1..9999 || n[4] !in Streets.all.indices || order.any { it !in Streets.all.indices } || m[1] > 1 || m[3] > 1 || f[0] !in 0f..Rules.WIDE || f[1] !in 0f..Rules.TALL || f[5] < 0f || f[6] <= 0f || f.subList(4, 12).any { it < 0f } || (phase == Phase.READY || phase == Phase.DRIVE) && f[5] <= 0f) return null
+            val r = Run(n[0], gear.toIntArray(), truck); if (n[2] > 1) { r.order.clear(); r.order += n[4]; r.number = n[2] - 1; r.next() } else if (r.now != n[4]) return null
+            r.order.clear(); r.order += order; had.forEachIndexed { i, v -> r.parts[i] = v }
+            val things = p[25].split("/"); if (things.size != r.street.things.size || p[26].length != r.street.coins.size) return null
+            for ((i, t) in things.withIndex()) { val v = decimals(t.split(",")) ?: return null; if (v.size != 4) return null; r.street.things[i].let { it.x = v[0]; it.y = v[1]; it.turn = v[2]; it.gone = v[3] > .5f } }; for ((i, c) in p[26].withIndex()) r.street.coins[i].gone = c == '1'
+            if (!r.street.read(p[27])) return null
+            r.x = f[0]; r.y = f[1]; r.heading = f[2]; r.aim = f[3]; r.heap = f[4]; r.left = f[5]; r.whole = f[6]; r.time = f[7]; r.chain = f[8]; r.fuel = f[9]; r.turbo = f[10]; r.points = f[11]; r.found = m[0]; r.enough = m[1] == 1; r.ballIn = m[2]; r.again = m[3] == 1
+            r.phase = if (phase == Phase.DRIVE) Phase.READY else phase; r.events.clear(); return r
+        }
+    }
 }

@@ -7,6 +7,8 @@ import com.jeiel85.nungil.core.Rules.GW
 import com.jeiel85.nungil.core.Rules.PER
 import com.jeiel85.nungil.core.Rules.ROWS
 import com.jeiel85.nungil.core.Rules.TILE
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -78,11 +80,18 @@ class Street(val map: List<String>, depth: Float, rng: Random) {
         for (j in j0..j1) for (i in i0..i1) { val q = j * GW + i; val h = snow[q]; if (h < STEEP) continue; for (d in SIDES) { val p = q + d; if (solid[p]) continue; val more = snow[q] - snow[p] - STEEP; if (more > 0f) { val m = more * .22f; set(q, snow[q] - m); if (!water[p]) set(p, snow[p] + m) } } }
     }
     fun copy(): FloatArray = snow.copyOf()
+    /** How the snow lies now, and which cells have been clear before: two signs for each cell. (Finely up to a height of 4, where it matters whether a cell is clear; heaps in the yards, which grow much higher, only roughly.) */
+    val words: String get() { val s = StringBuilder(snow.size * 2); for (q in snow.indices) { val h = snow[q]; val v = (if (h < Rules.CLEAR) floor(h * 256) else if (h < 4f) ceil(h * 256) else 1024 + ceil((h - 4f) * 32)).toInt().coerceIn(0, 2047) + if (seen[q]) 2048 else 0; s.append(SIGNS[v shr 6]).append(SIGNS[v and 63]) }; return s.toString() }
+    /** Lets the snow lie as it was written down. False where that makes no sense. */
+    fun read(words: String): Boolean {
+        if (words.length != snow.size * 2 || words.any { it !in SIGNS }) return false
+        for (q in snow.indices) { val v = SIGNS.indexOf(words[q * 2]) * 64 + SIGNS.indexOf(words[q * 2 + 1]); snow[q] = (v and 2047).let { if (it <= 1024) it / 256f else 4f + (it - 1024) / 32f }; seen[q] = v >= 2048 }; clear = snow.indices.count { road[it] && snow[it] < Rules.CLEAR }; return true
+    }
     /** The way of the bus: from the first road at the top to the last at the bottom, tile by tile. */
     val way: List<Pair<Float, Float>> by lazy {
         val from = map[0].indexOfFirst(Streets::road); val to = map[ROWS - 1].indexOfLast(Streets::road); val came = HashMap<Int, Int>(); val open = ArrayDeque(listOf(from)); came[from] = -1; val end = (ROWS - 1) * COLS + to
         while (open.isNotEmpty()) { val q = open.removeFirst(); if (q == end) break; for ((dc, dr) in listOf(0 to 1, 1 to 0, -1 to 0, 0 to -1)) { val c = q % COLS + dc; val r = q / COLS + dr; if (c !in 0 until COLS || r !in 0 until ROWS || !Streets.road(map[r][c])) continue; val p = r * COLS + c; if (p !in came) { came[p] = q; open += p } } }
         generateSequence(end) { came[it]?.takeIf { p -> p >= 0 } }.toList().reversed().map { (it % COLS + .5f) * TILE to (ROWS - it / COLS - .5f) * TILE }
     }
-    companion object { private const val STEEP = .85f; private val SIDES = intArrayOf(1, -1, GW, -GW); private val NEAR = intArrayOf(1, -1, GW, -GW, 2, -2, 2 * GW, -2 * GW) }
+    companion object { private const val SIGNS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"; private const val STEEP = .85f; private val SIDES = intArrayOf(1, -1, GW, -GW); private val NEAR = intArrayOf(1, -1, GW, -GW, 2, -2, 2 * GW, -2 * GW) }
 }

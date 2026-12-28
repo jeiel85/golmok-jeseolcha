@@ -1,1 +1,1 @@
-The street now moves more smoothly while you plow: only the snow that has changed is drawn anew, so your phone has less to do.
+Your run is now kept. If the game is closed while you take a call or use another app, "이어 하기" (Continue) on the title brings back the snow, the time left and your truck just as they were. The clock waits for your first touch.
