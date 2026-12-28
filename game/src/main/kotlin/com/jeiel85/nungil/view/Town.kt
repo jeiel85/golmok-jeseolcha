@@ -29,6 +29,8 @@ class Town(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     private val bits = Bits(kit); private val dice = Random(6)
     private val shader = ShaderProgram(Gdx.files.internal("shader/snow.vert"), Gdx.files.internal("shader/snow.frag")).also { check(it.isCompiled) { it.log } }
     private val cells = Pixmap(Rules.GW, Rules.GH, Pixmap.Format.RGBA8888); private val field = Texture(cells).also { it.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear) }
+    /** How high the snow was in each place when it was last written into the picture: only what has changed since is written again. */
+    private val sent = ByteArray(Rules.GW * Rules.GH); private var stale = true
     var time = 0f; private set
     private var over = 0f; private var shake = 0f; private var stop = 0f; private var heat = 0f; private var intro = 0f
     // Where the street is on the screen, and how large a unit of it is.
@@ -48,7 +50,7 @@ class Town(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     /** A new street. */
     fun meet() { bus = -1f; done = 0f; tracks.clear(); intro = 0f; heat = 0f; shownPart = 0f; lastX = run.x; lastY = run.y; held = false; signFor = 0f; coins.clear(); fill() }
     fun again() { done = 0f }
-    private fun fill() { val s = run.street; for (y in 0 until Rules.GH) for (x in 0 until Rules.GW) { val q = y * Rules.GW + x; val b = q * 4; val p = cells.pixels; p.put(b, high(s.snow[q])); p.put(b + 1, if (s.road[q]) -1 else 0); p.put(b + 2, if (s.ice[q]) -1 else 0); p.put(b + 3, if (s.water[q]) -1 else 0) } }
+    private fun fill() { val s = run.street; for (y in 0 until Rules.GH) for (x in 0 until Rules.GW) { val q = y * Rules.GW + x; val b = q * 4; val p = cells.pixels; sent[q] = high(s.snow[q]); p.put(b, sent[q]); p.put(b + 1, if (s.road[q]) -1 else 0); p.put(b + 2, if (s.ice[q]) -1 else 0); p.put(b + 3, if (s.water[q]) -1 else 0) }; stale = true }
     private fun high(h: Float) = (min(1f, h / 3.2f) * 255).toInt().toByte()
 
     // ---- The thumb
@@ -107,7 +109,7 @@ class Town(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
         kit.batch.flush(); val p = kit.aside { snow() }; kit.batch.setColor(Color.WHITE); kit.batch.draw(p, 0f, 0f, ui.w, ui.h, 0f, 0f, 1f, 1f)
     }
     private fun snow() {
-        val s = run.street; val p = cells.pixels; for (q in s.snow.indices) p.put(q * 4, high(s.snow[q])); field.draw(cells, 0, 0)
+        val s = run.street; val p = cells.pixels; for (q in s.snow.indices) { val h = high(s.snow[q]); if (h != sent[q]) { sent[q] = h; p.put(q * 4, h); stale = true } }; if (stale) { stale = false; field.draw(cells, 0, 0) }
         val b = kit.batch; b.flush()
         // (Asked for first: that a picture is to go on without end is said to whichever place is in use, and would push another out of it.)
         val grass = kit.tile("grass"); val ground = kit.tile("ground"); val noise = kit.tile("noise"); ground.bind(1); field.bind(2); noise.bind(3); Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0)
@@ -149,7 +151,7 @@ class Town(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
         val top = ui.high; val y = top - 1.05f; kit.draw(kit.picture("band"), ui.w / 2, ui.h - (ui.h - top + 2.85f) / 2 + .06f, ui.w + .6f, ui.h - top + 2.85f, 0f, Ink.NIGHT)
         // The clock: how much time is left, and when it is short, red.
         val part = (run.left / run.whole).coerceIn(0f, 1f); val short = run.left < 6f && run.phase == Phase.DRIVE; val x = 1.75f; val w = ui.w - x - 2.1f; ui.fit("clock", .95f, y + .02f, 1.05f * (1 + clockPop * .2f), 1.05f * (1 + clockPop * .2f), turn = clockPop * 10f)
-        kit.box(x, y - .23f, w, .46f, Ink.DARK); kit.box(x, y - .23f, w * part, .46f, if (short) Ink.RED else Ink.GOLD); ui.title("%.1f".format(run.left), x + w / 2, y, .46f, Ink.PAPER, shade = Ink.NIGHT)
+        kit.box(x, y - .23f, w, .46f, Ink.DARK); kit.box(x, y - .23f, w * part, .46f, if (short) Ink.RED else Ink.GOLD); ui.title(tenths(run.left), x + w / 2, y, .46f, Ink.PAPER, shade = Ink.NIGHT)
         // How much is clear, and how much has to be.
         val y2 = top - 2.15f; val done = run.enough || run.phase == Phase.CLEARED; ui.title("${(shownPart * 100 + .02f).toInt()}%", .42f, y2, .66f, if (done) Ink.GOLD else Ink.PAPER, Align.left); kit.box(x + .25f, y2 - .16f, w - .25f, .32f, Ink.DARK); kit.box(x + .25f, y2 - .16f, (w - .25f) * shownPart, .32f, if (done) MINT else Ink.PAPER)
         val gx = x + .25f + (w - .25f) * run.goal; kit.box(gx - .05f, y2 - .30f, .10f, .60f, Ink.RED); if (!done) ui.words("${(run.goal * 100 + .5f).toInt()}%", gx, y2 + .52f, .28f, Ink.PAPER)
@@ -157,7 +159,7 @@ class Town(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     }
     private fun foot() {
         val low = ui.low; val h = low + 2.0f; kit.draw(kit.picture("band"), ui.w / 2, h / 2 - .1f, ui.w + .6f, h, 180f, Ink.NIGHT); val y = low + 1.12f
-        ui.title("%,d".format((shownScore + .5f).toInt()), .5f, y + .12f, .74f, Ink.PAPER, Align.left, within = 3.2f); ui.words("${run.number}번째 골목", .5f, y - .62f, .34f, Ink.SHADE, Align.left)
+        ui.title(commas((shownScore + .5f).toInt()), .5f, y + .12f, .74f, Ink.PAPER, Align.left, within = 3.2f); ui.words("${run.number}번째 골목", .5f, y - .62f, .34f, Ink.SHADE, Align.left)
         val t = run.times; if (t > 1) ui.title("×$t", 4.45f, y, .82f * (1 + timesPop * .45f), Ink.GOLD, shade = Ink.RED)
         // The turbo fills as snow is cleared; while it burns it runs down.
         val x = 5.4f; val w = ui.w - x - .5f; val full = if (run.turbo > 0f) (run.turbo / (Rules.TURBO_LONG + .9f * run[Part.TURBO])).coerceAtMost(1f) else run.charge; kit.box(x, y - .24f, w, .48f, Ink.DARK); kit.box(x, y - .24f, w * full, .48f, if (run.turbo > 0f) Ink.RED else Ink.BLUE); ui.words("터보", x + w / 2, y, .34f, Ink.PAPER)

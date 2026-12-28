@@ -140,8 +140,8 @@ class Game(private val host: Host) : ApplicationAdapter() {
         }
         kit.batch.end()
         val now = "screen $place $over"; if (now != said) { said = now; host.tell(now) }
-        b?.let { q -> val r = q.run; val how = "run ${r.number} ${r.phase} clear ${(r.street.part * 100).toInt()} goal ${(r.goal * 100 + .5f).toInt()} left ${r.left.toInt()} score ${r.score / 50} coins ${r.found} at ${q.where} parts ${Part.entries.sumOf { p -> r[p] }}"; if (how != told) { told = how; host.tell(how) } }
-        val spots = ui.places; if (spots != placed) { placed = spots; host.tell("places $spots") }
+        if (host.heard) b?.let { q -> val r = q.run; val how = "run ${r.number} ${r.phase} clear ${(r.street.part * 100).toInt()} goal ${(r.goal * 100 + .5f).toInt()} left ${r.left.toInt()} score ${r.score / 50} coins ${r.found} at ${q.where} parts ${Part.entries.sumOf { p -> r[p] }}"; if (how != told) { told = how; host.tell(how) } }
+        if (host.heard) { val spots = ui.places; if (spots != placed) { placed = spots; host.tell("places $spots") } }
     }
     private fun finish() { val r = town!!.run; earned = Rules.coins(r.found, r.number - 1, save[Gear.TILL]); save.earn(earned); beat = save.note(r.score, r.number - 1); shownCoins = 0f; host.trade.finished(); keep(); show(Over.RESULT); ears.sound("over") }
     /** What an ad gives; whoever bought the ads off gets it at once. */
@@ -199,7 +199,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
     /** One part for the truck. An ad lets one choose once more. */
     private fun pick() {
         ui.cover(min(.90f, opened * 4f)); val r = town!!.run; val c = ui.w / 2; val w = min(9.4f, ui.w - .5f); val top = ui.high - .5f; val open = picked < turns
-        ui.title("${r.number}번째 골목을 뚫었어요", c, top - .8f, .82f, Ink.PAPER, within = w); ui.words("길의 ${(r.street.part * 100 + .02f).toInt()}% · ${"%,d".format(r.score)}점", c, top - 1.75f, .44f, Ink.GOLD, within = w); ui.words(if (open) "차에 달 것 하나를 골라요" else chosen, c, top - 2.6f, .44f, Ink.PAPER, within = w)
+        ui.title("${r.number}번째 골목을 뚫었어요", c, top - .8f, .82f, Ink.PAPER, within = w); ui.words("길의 ${(r.street.part * 100 + .02f).toInt()}% · ${commas(r.score)}점", c, top - 1.75f, .44f, Ink.GOLD, within = w); ui.words(if (open) "차에 달 것 하나를 골라요" else chosen, c, top - 2.6f, .44f, Ink.PAPER, within = w)
         val high = top - 3.3f; val h = min(2.9f, (high - ui.low - 5.6f) / 3)
         for ((i, k) in offers.withIndex()) {
             val y = high - h * (i + .5f); val slide = Interpolation.pow3Out.apply(min(1f, max(0f, opened * 3.2f - i * .35f))); val x0 = c + (1 - slide) * 11f; ui.panel(x0, y, w, h - .24f, if (open) Ink.CREAM else Ink.ASH); ui.fit("part${k.ordinal}", x0 - w / 2 + 1.4f, y, 1.8f, h - .8f); val x = x0 - w / 2 + 2.65f; ui.title(Words.name(k), x, y + h * .19f, .6f, Ink.DARK, Align.left); ui.words(Words.effect(k), x, y - h * .10f, .38f, Ink.CARD, Align.left, within = w - 5.3f)
@@ -219,7 +219,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
 
     private fun result(dt: Float) {
         ui.cover(.6f); val r = town!!.run; val c = ui.w / 2; val m = ui.h / 2 + .2f; ui.panel(c, m - .15f, 8.4f, 13.6f)
-        ui.title("점수", c, m + 5.5f, .5f, Ink.BLUE); val t = Interpolation.pow3Out.apply(min(1f, opened / .9f)); ui.title("%,d".format((r.score * t + .01f).toInt()), c, m + 4.35f, 1.4f, Ink.DARK, within = 7.4f)
+        ui.title("점수", c, m + 5.5f, .5f, Ink.BLUE); val t = Interpolation.pow3Out.apply(min(1f, opened / .9f)); ui.title(commas((r.score * t + .01f).toInt()), c, m + 4.35f, 1.4f, Ink.DARK, within = 7.4f)
         if (beat) { kit.draw(kit.picture("bar"), c, m + 3.15f, 3f, .9f, 0f, Ink.RED); ui.title("새 기록", c, m + 3.15f, .48f) } else ui.words("최고 %,d".format(save.best), c, m + 3.15f, .4f, Ink.BLUE)
         ui.words("뚫은 골목", c - 2f, m + 2.2f, .36f, Ink.BLUE); ui.title("${r.number - 1}", c - 2f, m + 1.5f, .74f, Ink.DARK); ui.words("찾은 엽전", c + 2f, m + 2.2f, .36f, Ink.BLUE); ui.title("${r.found}", c + 2f, m + 1.5f, .74f, Ink.DARK)
         val had = Part.entries.filter { r[it] > 0 }; for ((n, p) in had.take(9).withIndex()) ui.fit("part${p.ordinal}", c + (n - (min(9, had.size) - 1) / 2f) * .82f, m + .5f, .74f, .74f)
@@ -236,7 +236,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
 
     /** Trucks on one page, what makes all of them better on the other. */
     private fun shop() {
-        val top = page(if (page == 0) "차고" else "정비"); ui.fit("coin", ui.w - 2.3f, top, .7f, .7f); ui.title("%,d".format(save.coins), ui.w - 1.85f, top, .5f, Ink.GOLD, Align.left, within = 1.6f); val c = ui.w / 2; val w = min(9.4f, ui.w - .5f)
+        val top = page(if (page == 0) "차고" else "정비"); ui.fit("coin", ui.w - 2.3f, top, .7f, .7f); ui.title(commas(save.coins), ui.w - 1.85f, top, .5f, Ink.GOLD, Align.left, within = 1.6f); val c = ui.w / 2; val w = min(9.4f, ui.w - .5f)
         for ((n, s) in listOf("탈것", "정비하기").withIndex()) ui.button(s, s, c + (n - .5f) * w / 2, top - 1.45f, w / 2 - .15f, 1f, if (page == n) Ink.RED else Ink.DARK) { page = n }
         val high = top - 2.15f
         if (page == 0) {
