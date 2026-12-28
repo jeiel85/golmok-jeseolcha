@@ -19,6 +19,10 @@ object Rules {
     /** New clear cells until the turbo comes, and how long it lasts. */
     const val TURBO = 900; const val TURBO_LONG = 3.2f
     const val COINS = 6; const val OFFERS = 3
+    /** From this street on something may be special. */
+    const val PLAIN = 4
+    /** In a snowstorm: seconds from one drift to the next, how wide and how high it is. */
+    const val DRIFT = 1.5f; const val DRIFT_WIDE = .62f; const val DRIFT_HIGH = .42f
     /** How deep the snow lies on a street (1, 2, ...). */
     fun depth(street: Int) = min(2.4f, .92f + .09f * street)
     /** How much of the road has to be clear for the bus. */
@@ -28,6 +32,9 @@ object Rules {
     /** What a run brings for the runs to come. */
     fun coins(found: Int, streets: Int, till: Int) = ((found + streets * 6) * (1 + .2f * till)).toInt()
 }
+
+/** What is special about a street, from the fourth on: snow falls again on what was cleared, much of the road is ice, cars stand everywhere, snowmen do. `more`: seconds and coins for what is harder; `tile`, `many`: what is put on the road. */
+enum class Sky(val more: Float, val coins: Int, val tile: Char, val many: Int) { CLEAR(0f, 0, '#', 0), STORM(3f, 8, '#', 0), ICE(2f, 8, 'I', 15), RUSH(4f, 8, 'C', 6), PARTY(0f, 0, 'S', 6) }
 
 /** What can be put on the truck between two streets. */
 enum class Part(val most: Int) {

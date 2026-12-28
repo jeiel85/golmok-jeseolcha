@@ -15,6 +15,7 @@ import com.jeiel85.nungil.core.Part
 import com.jeiel85.nungil.core.Phase
 import com.jeiel85.nungil.core.Rules
 import com.jeiel85.nungil.core.Run
+import com.jeiel85.nungil.core.Sky
 import com.jeiel85.nungil.core.Thing
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -76,8 +77,12 @@ class Town(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     private val long get() = run.street.way.zipWithNext { a, b -> hypot(b.first - a.first, b.second - a.second) }.sum()
     private fun say(t: String, color: Color, long: Float = 1.2f) { sign = t; signFor = long; signColor = color }
 
+    /** Whoever else wants to know what happens (the goals). */
+    var seen: (Event) -> Unit = {}
     private fun show(e: Event) {
+        seen(e)
         when (e) {
+            is Event.Drift -> { bits.dust(sx(e.x), sy(e.y), 6, 1.6f, Ink.PAPER, 1.6f); feel.sound("smash", .18f, 1.5f) }
             is Event.Plowed -> { val a = run.heading; val dx = MathUtils.cosDeg(a); val dy = MathUtils.sinDeg(a); val v = run.speed * k; val n = (e.heap * 1.3f + heat * 2f + dice.nextFloat()).toInt().coerceAtMost(4)
                 repeat(n) { val s = if (dice.nextBoolean()) 1 else -1; val o = (.45f + dice.nextFloat() * .55f) * run.blade * s; bits.snow(sx(e.x - dy * o), sy(e.y + dx * o), dx * v * .75f - dy * s * v * (.35f + heat * .5f), dy * v * .75f + dx * s * v * (.35f + heat * .5f), .9f, (.13f + .05f * min(2f, e.heap)) * k) } }
             is Event.Smash -> { val x = sx(e.x); val y = sy(e.y); bits.splinters(x, y, 26, 8f, Ink.PAPER, 1.8f); bits.dust(x, y, 8, 3f, Ink.PAPER, 2f); stop = .05f; shake = max(shake, .5f); feel.sound("smash"); feel.knock(60, 1f); bits.word("쾅!", x, y + .9f, 1f, Ink.RED, .8f); repeat(e.coins) { fly(e.x, e.y, it * .06f) } }
@@ -101,8 +106,8 @@ class Town(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     // ---- What is seen
     fun draw() {
         lay(); val j = shake * shake * .45f; ox += sin(time * 71f) * j; oy += sin(time * 93f) * j
-        ground(); marks(); hidden(); things(); flames(); bits.draw(); head(); foot(); for (c in coins) if (c[4] > 0f) { val t = c[4] * c[4]; val x = MathUtils.lerp(c[0], ui.w - 1.2f, t) + c[2] * sin(t * MathUtils.PI) * 1.4f; val y = MathUtils.lerp(c[1], ui.high - 2.3f, t); kit.draw(kit.picture("coin"), x, y, .6f, .6f, t * 360) }
-        bits.words(ui.px); if (signFor > 0f) sign(); if (!taught && signFor <= 0f) teach()
+        ground(); marks(); hidden(); things(); flames(); bits.draw(); if (run.sky == Sky.STORM) storm(); head(); foot(); for (c in coins) if (c[4] > 0f) { val t = c[4] * c[4]; val x = MathUtils.lerp(c[0], ui.w - 1.2f, t) + c[2] * sin(t * MathUtils.PI) * 1.4f; val y = MathUtils.lerp(c[1], ui.high - 2.3f, t); kit.draw(kit.picture("coin"), x, y, .6f, .6f, t * 360) }
+        bits.words(ui.px); if (signFor > 0f) sign(); if (!taught && signFor <= 0f && run.sky == Sky.CLEAR) teach(); news()
     }
     private fun ground() {
         if (kit.grain >= 1f) { snow(); return }
@@ -167,6 +172,13 @@ class Town(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     }
     /** Said at the upper edge, so that it does not lie over the street that is being driven through; only the last word, when the bus goes, stands in the middle. */
     private fun sign() { val last = run.phase == Phase.CLEARED; val big = if (last) 1f else .72f; val y = if (last) sy(Rules.TALL * .60f) else sy(Rules.TALL) - .55f; val a = min(1f, signFor * 5f); val z = big * Interpolation.swingOut.apply(min(1f, (1.4f - min(1.4f, signFor)) * 5f + .4f)); kit.draw(kit.picture("bar"), ui.w / 2 + .08f, y - .14f, 8.2f * z, 1.6f * z, 0f, Ink.NIGHT, .5f * a); kit.draw(kit.picture("bar"), ui.w / 2, y, 8.2f * z, 1.6f * z, 0f, signColor, a); ui.title(sign, ui.w / 2, y, .72f * z, if (signColor === Ink.GOLD) Ink.NIGHT else Ink.PAPER, alpha = a, within = 7.2f * big) }
+    /** Flakes driven across by the wind, near ones large and fast. */
+    private fun storm() {
+        kit.box(0f, 0f, ui.w, ui.h, Ink.NIGHT, .16f)
+        for (i in 0 until 90) { val near = .35f + (i * 37 % 100) / 100f * .65f; val v = 3.2f + near * 5f; val x = ((i * 1.618f * 7f + time * v * .9f) % (ui.w + 2f)) - 1f; val y = ui.h - ((i * 2.414f * 5f + time * v) % (ui.h + 1f)); val r = .05f + near * .10f; kit.draw(kit.disc, x, y, r, r, 0f, Ink.PAPER, .35f + near * .5f) }
+    }
+    /** What is special about this street, until one drives off. */
+    private fun news() { if (run.sky == Sky.CLEAR || run.phase != Phase.READY) return; val y = sy(Rules.TALL) - 1.3f; val z = Interpolation.swingOut.apply(min(1f, intro * 1.4f)); ui.panel(ui.w / 2, y, 8.8f * z, 1.9f * z, Ink.CREAM); if (z < .9f) return; ui.title(Words.name(run.sky), ui.w / 2, y + .32f, .62f, if (run.sky == Sky.PARTY) Ink.GREEN else Ink.RED); ui.words(Words.effect(run.sky), ui.w / 2, y - .36f, .4f, Ink.DARK, within = 8f) }
     /** What the first street has to say. */
     private fun teach() { val t = when { run.phase == Phase.READY -> "화면을 끌면 그쪽으로 달려요"; run.phase != Phase.DRIVE || run.number > 1 -> return; run.time < 6f -> "길 위의 눈을 옆으로 밀어내요"; run.time < 13f -> "눈이 쌓이면 느려져요. 가끔 털어 내요"; run.time in 16f..22f && !run.enough -> "붉은 눈금을 넘기면 버스가 나가요"; else -> return }; val y = sy(Rules.TALL) - 1.0f; ui.panel(ui.w / 2, y, 8.6f, 1.15f, Ink.CREAM); ui.words(t, ui.w / 2, y, .44f, Ink.DARK, within = 7.8f)
         if (run.phase == Phase.READY) { val f = (time * .7f) % 1f; val x = sx(run.x); kit.draw(kit.disc, x + .9f, sy(run.y) - .2f + f * 2.2f, .7f, .7f, 0f, Ink.PAPER, (1 - f) * .85f) } }

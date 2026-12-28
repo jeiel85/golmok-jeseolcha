@@ -58,7 +58,7 @@ private fun film(out: String, seed: Int, from: Float, until: Float, every: Float
 }
 
 private fun pages(out: String, config: Lwjgl3ApplicationConfiguration) {
-    val host = Bare("0.3.0").also { it.write("save", "2;6280;5;12;214;2,1,0,1,0;1,1,0,0,0,0;1") }
+    val host = Bare("0.3.0").also { it.write("save", "2;6280;5;12;214;2,1,0,1,0;1,1,0,0,0,0;1"); it.write("goals", "1;1,1,1,1,1,0,1,0,0" + ",0".repeat(21) + ";5,7,8;1,0,9") }
     val game = Game(host).also { it.tick = 1f / 60; it.wide = WIDE; it.tall = TALL; it.seed = 11 }
     Lwjgl3Application(object : ApplicationListener by game {
         override fun render() {
@@ -66,10 +66,12 @@ private fun pages(out: String, config: Lwjgl3ApplicationConfiguration) {
             fun wait(s: Float, play: Boolean = false) { var t = 0f; while (t < s) { if (play) hand.step(1f / 60); buffer.begin(); game.render(); buffer.end(); t += 1f / 60 } }
             fun shot(name: String, after: Float = 1f) { wait(after); shoot(buffer, "$out/%02d-$name.png".format(n++)) }
             shot("logo", .7f); wait(2.4f); shot("title"); game.show(Over.SHOP); shot("garage", .3f); game.ui.tap("정비하기"); shot("gear", .3f)
-            for (o in listOf(Over.SETTINGS, Over.HOW, Over.CREDITS, Over.WIPE)) { game.show(o); shot(o.name.lowercase(), .3f) }
+            for (o in listOf(Over.GOALS, Over.SETTINGS, Over.HOW, Over.CREDITS, Over.WIPE)) { game.show(o); shot(o.name.lowercase(), .3f) }
             game.show(Over.NONE); wait(.1f); game.ui.tap("게임 시작"); wait(5f, true); game.show(Over.PAUSE); shot("pause", .3f); game.show(Over.NONE)
             val run = game.town!!.run; hand.reach(3); var t = 0f; while (game.over != Over.PICK && !run.lost && t < 90f) { wait(.25f, true); t += .25f }; shot("pick", .8f)
-            if (run.phase == Phase.CLEARED) run.next(); game.town!!.meet(); game.show(Over.NONE); while (!run.lost) { run.steer(90f); run.step() }; run.events.clear(); run.events += com.jeiel85.nungil.core.Event.Lost(run.street.part); wait(2f); shot("lost", .8f); game.ui.tap("끝내기"); shot("result", 1.6f); println("$n pages"); buffer.dispose(); Gdx.app.exit()
+            if (run.phase == Phase.CLEARED) run.next(); game.town!!.meet(); game.show(Over.NONE); while (!run.lost) { run.steer(90f); run.step() }; run.events.clear(); run.events += com.jeiel85.nungil.core.Event.Lost(run.street.part); wait(2f); shot("lost", .8f); game.ui.tap("끝내기"); shot("result", 1.6f)
+            // A street in a snowstorm: what is said of it, and how it looks after a while.
+            game.seed = 1; game.start(); hand.reach(4); shot("sky", .9f); wait(9f, true); shot("storm", .1f); println("$n pages"); buffer.dispose(); Gdx.app.exit()
         }
     }, config)
 }

@@ -56,6 +56,10 @@ class Street(val map: List<String>, depth: Float, rng: Random) {
         for (j in j0..j1) for (i in i0..i1) { val q = j * GW + i; if (snow[q] <= 0f) continue; if (hypot((i + .5f) * CELL - x, (j + .5f) * CELL - y) > r) continue; val h = max(0f, snow[q] - by); took += snow[q] - h; fresh += set(q, h) }
         return took to fresh
     }
+    /** Snow comes down on the road around a place, less towards the edge. Where it lies thick enough it can be cleared, and counts, once more. */
+    fun fall(x: Float, y: Float, r: Float, by: Float) {
+        for (j in max(0, ((y - r) / CELL).toInt())..min(GH - 1, ((y + r) / CELL).toInt())) for (i in max(0, ((x - r) / CELL).toInt())..min(GW - 1, ((x + r) / CELL).toInt())) { val q = j * GW + i; val d = hypot((i + .5f) * CELL - x, (j + .5f) * CELL - y); if (!road[q] || solid[q] || d > r) continue; set(q, snow[q] + by * (1 - .5f * (d / r) * (d / r))); if (snow[q] >= Rules.CLEAR) seen[q] = false }
+    }
     /**
      * A blade at (x, y), `half` to each side, moving along (dx, dy): what lies under it goes to the front and to the sides, `far` cells further out than it has to.
      * Snow that comes onto water or over the edge is gone. Gives back how high the heap in front is, and how many cells became clear for the first time.
