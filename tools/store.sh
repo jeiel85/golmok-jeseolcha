@@ -17,7 +17,7 @@ def page(shot, s):
     im = behind.copy(); f = ImageFont.truetype(font, 92); box = f.getbbox(s); assert f.getlength(s) < 980, s; ImageDraw.Draw(im).text(((1080 - f.getlength(s)) / 2, 150 - (box[1] + box[3]) / 2), s, (28, 52, 72), f)
     w, h = 940, 1671; m = Image.new("L", (w, h), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, w - 1, h - 1), 46, fill=255)
     shade = Image.new("L", im.size, 0); shade.paste(m.point(lambda v: v * 90 // 255), (82, 302)); im.paste((20, 16, 14), (0, 0), shade.filter(ImageFilter.GaussianBlur(14))); im.paste(shot.resize((w, h), Image.LANCZOS), (70, 285), m); return im
-shots = [("play", 35, "눈길을 여는 제설차"), ("late", 16, "한 번에 쭉 밀어요"), ("late", 34, "버스가 오기 전에"), ("pages", "pick", "골목마다 부품 하나"), ("pages", "garage", "제설차 여섯 대")]
+shots = [("play", 35, "골목 눈을 밀어요"), ("late", 16, "한 번에 쭉 밀어요"), ("late", 34, "버스가 오기 전에"), ("pages", "pick", "골목마다 부품 하나"), ("pages", "garage", "제설차 여섯 대")]
 (to / "screenshots/ko").mkdir(parents=True, exist_ok=True)
 for n, (film, k, s) in enumerate(shots, 1):
     p = glob.glob(str(raw / f"pages/*-{k}.png"))[0] if film == "pages" else str(raw / f"{film}/{k:03d}.png"); im = Image.open(p).convert("RGB"); assert im.size == (1080, 1920); page(im, s).save(to / f"screenshots/ko/{n}.png", optimize=True)

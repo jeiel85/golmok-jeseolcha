@@ -1,1 +1,2 @@
+The game has a new Korean name, 골목 제설차 (Alley Snowplow). Your records, coins and garage are kept.
 Scores and call-outs now have a dark edge, so they can be read on any background.

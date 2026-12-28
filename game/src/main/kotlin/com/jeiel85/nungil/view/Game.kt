@@ -256,7 +256,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
         ui.link("구매 복원", "구매 복원", c, top - 7.8f, .38f, Ink.BLUE) { host.trade.restore() }
         ui.button("개인정보처리방침", "개인정보처리방침", c, top - 9.4f, 6.4f, 1.15f, Ink.BLUE) { host.open("https://jeiel85.github.io/nungil/privacy.html") }
         ui.button("기록 지우기", "기록 지우기", c, top - 10.8f, 6.4f, 1.15f, Ink.DARK) { show(Over.WIPE) }
-        ui.words("눈길 ${host.version}", c, top - 12f, .34f, Ink.ASH)
+        ui.words("골목 제설차 ${host.version}", c, top - 12f, .34f, Ink.ASH)
     }
     private fun wipe() {
         ui.cover(1f); cover("hill", .55f); val c = ui.w / 2; val m = ui.h / 2; ui.panel(c, m, 8f, 6.4f); ui.title("기록을 지울까요?", c, m + 2f, .66f, Ink.DARK); ui.words("기록, 엽전, 차고와 정비가 모두 처음으로 돌아가요", c, m + 1.15f, .36f, Ink.BLUE, within = 7f)
