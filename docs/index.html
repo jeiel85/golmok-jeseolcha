@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>골목 제설차 · 제설차 액션 게임</title>
+<meta name="description" content="제설차로 마을 길의 눈을 밀어내는 게임. 눈이 진짜로 밀리고 쌓여 둑이 되고, 다 치우면 마을버스가 지나갑니다">
+<link rel="canonical" href="https://jeiel85.github.io/golmok-jeseolcha/">
+<link rel="icon" href="icon.webp">
+<meta property="og:type" content="website">
+<meta property="og:title" content="골목 제설차 · 제설차 액션 게임">
+<meta property="og:description" content="제설차로 마을 길의 눈을 밀어내는 게임. 눈이 진짜로 밀리고 쌓여 둑이 되고, 다 치우면 마을버스가 지나갑니다">
+<meta property="og:url" content="https://jeiel85.github.io/golmok-jeseolcha/">
+<meta property="og:image" content="https://jeiel85.github.io/golmok-jeseolcha/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1d539f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:dark;--key:#1d539f;--on:#ffffff;--bg:#113362;--ink:#f4f3ee;--soft:#b4bdc6;--card:#24436f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
+h1,h2{font-family:"Black Han Sans","Pretendard Variable","Malgun Gothic",sans-serif;font-weight:400;line-height:1.1;margin:0}
+header,section,footer{padding:clamp(36px,6vw,80px) max(6vw,20px)}
+header>div,section>div,footer>div{max-width:1120px;margin:auto}
+header{background:var(--key);color:var(--on)}
+header>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,5vw,72px);align-items:center}
+h1{font-size:clamp(44px,8vw,92px)}
+.en{margin:10px 0 24px;font-size:18px;opacity:.85}
+.lead{font-size:clamp(17px,1.7vw,20px);max-width:34em;margin:0 0 28px}
+.art{display:block;width:min(100%,440px);height:auto;margin:auto;-webkit-mask:radial-gradient(closest-side,#000 82%,transparent);mask:radial-gradient(closest-side,#000 82%,transparent)}
+nav a{display:inline-block;padding:12px 22px;margin:0 8px 8px 0;border:2px solid var(--on);border-radius:999px;color:var(--on);text-decoration:none;font-weight:700}
+nav .go{background:var(--on);color:var(--key)}
+a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.note{font-size:15px;margin:10px 0 0}.note a{color:inherit}
+h2{font-size:clamp(30px,4vw,44px);margin-bottom:28px}
+.shots{padding-block:clamp(28px,4vw,56px) 0}
+.shots>div{overflow-x:auto;display:flex;gap:20px;align-items:flex-start}
+.shots img{flex:1 0 auto;width:100%;min-width:860px;height:auto;border-radius:18px;display:block}
+ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+li{background:var(--card);border-radius:18px;padding:22px 24px}
+li:last-child:nth-child(odd){grid-column:1/-1}li p{margin:0}h3{margin:0 0 6px;font-size:19px}
+footer{background:var(--key);color:var(--on)}footer a{color:inherit}
+dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:0 0 32px}dt{font-size:14px;opacity:.85}dd{margin:2px 0 0;font-weight:700}
+footer p{margin:0;display:flex;flex-wrap:wrap;gap:8px 22px}
+@media(max-width:760px){header>div{grid-template-columns:minmax(0,1fr)}.art{width:min(72%,300px);order:-1}ul{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><div>
+<div><h1>골목 제설차</h1><p class="en">Alley Snowplow</p><p class="lead">제설차를 몰아 마을 길에 쌓인 눈을 밀어내는 게임입니다. 눈은 그림이 아니라 진짜로 밀리고, 삽날 앞에 쌓이고, 옆으로 흘러 둑이 됩니다. 붉은 눈금까지 치우면 마을버스가 그 길로 지나갑니다.</p><nav><a class="go" href="https://play.google.com/apps/testing/com.jeiel85.nungil">Play 테스트 참여</a><a href="https://github.com/jeiel85/golmok-jeseolcha">GitHub에서 소스 보기</a></nav><p class="note">테스트에 참여하려면 먼저 <a href="https://groups.google.com/g/sitdory-tester">테스터 그룹</a>에 가입해야 합니다.</p></div>
+<img class="art" src="icon.webp" width="512" height="512" alt="골목 제설차 아이콘">
+</div></header>
+<main>
+<section class="shots"><div><img src="screens.jpg" width="1824" height="644" alt="골목 제설차 화면" loading="lazy"></div></section>
+<section><div><h2>이렇게 놉니다</h2><ul>
+<li><h3>끌면 달립니다</h3><p>화면 아무 데나 누르고 가고 싶은 쪽으로 끕니다. 차는 멈추지 않고, 손을 떼어도 가던 쪽으로 갑니다. 첫 손길 전에는 시계가 서 있습니다.</p></li>
+<li><h3>눈은 어디론가 갑니다</h3><p>삽날에 쌓이면 무거워 느려지고, 옆으로 흘러 둑이 됩니다. 마당·물·화면 끝으로 털어 내면 가벼워집니다. 길 위로 되밀면 다시 치워야 합니다.</p></li>
+<li><h3>버스</h3><p>길의 눈을 목표만큼 치우면 버스를 보낼 수 있습니다. 바로 보내면 남은 시간이 점수가 되고, 더 치우면 그만큼 점수가 붙습니다.</p></li>
+<li><p><b>끊지 않고 밀면</b> 점수가 다섯 곱절까지 뛰고, 치운 만큼 터보가 차서 몇 초 동안 넓고 빠르게 휩씁니다.</p></li>
+<li><h3>부품 12가지</h3><p>골목을 뚫을 때마다 셋 가운데 하나를 답니다. 넓은 삽날, 옆에서 따라오는 꼬마 제설차, 눈을 먹는 눈덩이, 불대포….</p></li>
+<li><h3>길에 있는 것</h3><p>받으면 엽전과 시간이 나오는 눈사람, 밀려나는 세워 둔 차, 미끄러운 빙판, 눈 밑의 엽전.</p></li>
+<li><h3>날씨</h3><p>넷째 골목부터 눈보라, 꽁꽁 언 골목, 출근길, 눈사람 잔치가 섞여 옵니다. 다음 골목의 날씨는 부품을 고를 때 미리 보입니다.</p></li>
+<li><p>뒤 골목일수록 눈이 깊고 목표가 높습니다. 시간이 다하면 끝나며, 광고를 보고(광고를 없앤 사람은 바로) 한 번 15초를 더 밀 수 있습니다.</p></li>
+<li><p><b>차고</b>에서 엽전으로 탈것 6대를 사고, 정비 5종을 올립니다.</p></li>
+<li><p><b>과제</b> 30개가 셋씩 걸립니다. 놀던 중에 끝내면 바로 보상을 받고, 새 과제는 그 판이 끝난 뒤에 옵니다.</p></li>
+</ul></div></section>
+</main>
+<footer><div>
+<dl><div><dt>종류</dt><dd>제설차 액션 게임</dd></div><div><dt>기기</dt><dd>Android 8.0 이상</dd></div><div><dt>상태</dt><dd>Google Play 비공개 테스트 중</dd></div><div><dt>만든 방법</dt><dd>Kotlin, libGDX</dd></div></dl>
+<p><a href="https://github.com/jeiel85/golmok-jeseolcha">소스 저장소</a><a href="privacy.html">개인정보처리방침</a><a href="https://jeiel85.github.io/ko/">EL Studio의 다른 앱</a></p>
+</div></footer>
+</body>
+</html>

@@ -1,9 +1,17 @@
-# 골목 제설차
+<img src="docs/icon.webp" width="112" align="right" alt="골목 제설차 아이콘">
+
+# 골목 제설차 — 제설차 액션 게임
 
 제설차를 몰아 마을 길에 쌓인 눈을 밀어내는 게임입니다. 눈은 그림이 아니라 진짜로 밀리고, 삽날 앞에 쌓이고, 옆으로 흘러 둑이 됩니다. 붉은 눈금까지 치우면 마을버스가 그 길로 지나갑니다.
 
+**[소개 페이지](https://jeiel85.github.io/golmok-jeseolcha/)** · [Play 비공개 테스트 참여](https://play.google.com/apps/testing/com.jeiel85.nungil)([테스터 그룹](https://groups.google.com/g/sitdory-tester) 가입 후) · [개인정보처리방침](https://jeiel85.github.io/nungil/privacy.html)
+
+| 영어 이름 | 장르 | 기기 | 기술 | 상태 |
+|---|---|---|---|---|
+| Alley Snowplow | 제설차 액션 게임 | Android 8.0 이상 | Kotlin · libGDX | Google Play 비공개 테스트 |
+
 - 패키지: `com.jeiel85.nungil` (디버그는 `.debug`). Google Play 비공개 테스트에 올립니다([docs/PLAY_RELEASE.md](docs/PLAY_RELEASE.md)). GitHub에는 소스만 있고 APK는 내지 않습니다.
-- 이름은 0.3.2까지 "눈길"이었습니다(같은 이름의 앱 상표가 있어 0.3.3에서 바꿈, 저장소와 패키지 이름은 그대로).
+- 이름은 0.3.2까지 "눈길"이었습니다(같은 이름의 앱 상표가 있어 0.3.3에서 바꿈). 저장소 이름도 `nungil`에서 `golmok-jeseolcha`로 맞췄고, 패키지 이름만 그대로입니다.
 - 0.2.1까지는 통나무를 밀어 썰매를 내보내는 퍼즐이었습니다. 0.3.0에서 규칙·그림·소리·엔진을 모두 새로 만들었습니다([docs/DECISIONS.md](docs/DECISIONS.md)).
 
 ![화면](docs/screens.jpg)
